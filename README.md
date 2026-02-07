@@ -10,13 +10,22 @@ Android calendar app scaffold for `minSdk 14` / `targetSdk 35`.
 - Dark theme forced via AppCompat night mode
 - OpenDyslexic font hook is enabled globally
 
+## Project documentation
+
+- Functionality and features:
+  - `docs/01-functionality-and-features.md`
+- High-level design and architecture:
+  - `docs/02-high-level-architecture.md`
+- Detailed design:
+  - `docs/03-detailed-design.md`
+- API and DB appendix:
+  - `docs/04-api-and-db-appendix.md`
+- Architecture diagram (Mermaid):
+  - `docs/05-architecture-diagram.md`
+
 ## Font setup
 
-Replace:
-
-`app/src/main/assets/fonts/OPEN_DYSLEXIC_PLACEHOLDER.txt`
-
-with your actual font file:
+Use your font file at:
 
 `app/src/main/assets/fonts/OpenDyslexic-Regular.ttf`
 
@@ -24,4 +33,3 @@ with your actual font file:
 
 - Requires Android SDK configured locally (`ANDROID_SDK_ROOT` or `local.properties`)
 - Release build is signed with the debug keystore config and uses R8 minification
-- With no network access in this environment, Gradle distribution/dependencies could not be fetched here
