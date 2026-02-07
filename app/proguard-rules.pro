@@ -1,0 +1,2 @@
+-keep class com.kitten.offlinecalendar.** { *; }
+-dontwarn org.json.**

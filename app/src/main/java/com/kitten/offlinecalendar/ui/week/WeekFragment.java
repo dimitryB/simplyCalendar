@@ -1,0 +1,103 @@
+package com.kitten.offlinecalendar.ui.week;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.kitten.offlinecalendar.OfflineCalendarApp;
+import com.kitten.offlinecalendar.R;
+import com.kitten.offlinecalendar.domain.model.DateRange;
+import com.kitten.offlinecalendar.domain.model.EventInstance;
+import com.kitten.offlinecalendar.domain.usecase.GetEventsForRangeUseCase;
+import com.kitten.offlinecalendar.util.datetime.RangeUtil;
+import com.kitten.offlinecalendar.util.datetime.TimeUtil;
+import com.kitten.offlinecalendar.util.font.TypefaceUtil;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+public class WeekFragment extends Fragment {
+    private static final String ARG_ANCHOR = "arg_anchor";
+
+    private long anchorUtcMillis;
+    private GetEventsForRangeUseCase getEventsForRangeUseCase;
+    private WeekAdapter adapter;
+    private TextView txtWeekLabel;
+
+    public static WeekFragment newInstance(long anchorUtcMillis) {
+        Bundle args = new Bundle();
+        args.putLong(ARG_ANCHOR, anchorUtcMillis);
+        WeekFragment fragment = new WeekFragment();
+        fragment.setArguments(args);
+        return fragment;
+    }
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View root = inflater.inflate(R.layout.fragment_week, container, false);
+        TypefaceUtil.applyToViewTree(requireContext(), root);
+
+        OfflineCalendarApp app = (OfflineCalendarApp) requireContext().getApplicationContext();
+        getEventsForRangeUseCase = app.getGetEventsForRangeUseCase();
+
+        if (getArguments() != null) {
+            anchorUtcMillis = getArguments().getLong(ARG_ANCHOR, TimeUtil.nowUtcMillis());
+        } else {
+            anchorUtcMillis = TimeUtil.nowUtcMillis();
+        }
+
+        txtWeekLabel = root.findViewById(R.id.txtWeekLabel);
+        RecyclerView recyclerView = root.findViewById(R.id.weekRecycler);
+        recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+        adapter = new WeekAdapter();
+        recyclerView.setAdapter(adapter);
+
+        refresh();
+        return root;
+    }
+
+    public void refresh() {
+        if (txtWeekLabel == null) {
+            return;
+        }
+        DateRange weekRange = RangeUtil.weekRange(anchorUtcMillis, null);
+        txtWeekLabel.setText(TimeUtil.formatWeekLabel(weekRange.startUtcMillis, weekRange.endUtcMillis, null));
+        List<EventInstance> events = getEventsForRangeUseCase.execute(weekRange);
+        adapter.setBuckets(buildBuckets(weekRange.startUtcMillis, events));
+    }
+
+    private List<WeekAdapter.DayBucket> buildBuckets(long weekStartUtc, List<EventInstance> events) {
+        List<WeekAdapter.DayBucket> buckets = new ArrayList<WeekAdapter.DayBucket>();
+        Calendar day = Calendar.getInstance();
+        day.setTimeInMillis(weekStartUtc);
+
+        for (int i = 0; i < 7; i++) {
+            WeekAdapter.DayBucket bucket = new WeekAdapter.DayBucket();
+            bucket.dayStartUtcMillis = day.getTimeInMillis();
+            buckets.add(bucket);
+            day.add(Calendar.DAY_OF_MONTH, 1);
+        }
+
+        for (EventInstance event : events) {
+            long eventDay = TimeUtil.startOfDayUtc(event.occurrenceStartUtcMillis, event.timezoneId);
+            for (WeekAdapter.DayBucket bucket : buckets) {
+                if (bucket.dayStartUtcMillis == eventDay) {
+                    bucket.events.add(event);
+                    break;
+                }
+            }
+        }
+        return buckets;
+    }
+}

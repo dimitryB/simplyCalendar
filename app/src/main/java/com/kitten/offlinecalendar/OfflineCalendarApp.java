@@ -1,0 +1,73 @@
+package com.kitten.offlinecalendar;
+
+import android.app.Application;
+
+import androidx.appcompat.app.AppCompatDelegate;
+
+import com.kitten.offlinecalendar.data.db.CalendarDbHelper;
+import com.kitten.offlinecalendar.data.db.EventDao;
+import com.kitten.offlinecalendar.data.mapper.EventMapper;
+import com.kitten.offlinecalendar.data.repository.EventRepository;
+import com.kitten.offlinecalendar.data.repository.EventRepositoryImpl;
+import com.kitten.offlinecalendar.domain.usecase.AddEventUseCase;
+import com.kitten.offlinecalendar.domain.usecase.DeleteEventUseCase;
+import com.kitten.offlinecalendar.domain.usecase.ExportFutureEventsCsvUseCase;
+import com.kitten.offlinecalendar.domain.usecase.GetEventsForRangeUseCase;
+import com.kitten.offlinecalendar.domain.usecase.UpdateEventUseCase;
+import com.kitten.offlinecalendar.util.csv.CsvWriter;
+import com.kitten.offlinecalendar.util.guards.ManifestGuards;
+import com.kitten.offlinecalendar.util.recurrence.RecurrenceEngine;
+import com.kitten.offlinecalendar.util.recurrence.RecurrenceSerializer;
+
+public class OfflineCalendarApp extends Application {
+    private EventRepository eventRepository;
+    private GetEventsForRangeUseCase getEventsForRangeUseCase;
+    private AddEventUseCase addEventUseCase;
+    private UpdateEventUseCase updateEventUseCase;
+    private DeleteEventUseCase deleteEventUseCase;
+    private ExportFutureEventsCsvUseCase exportFutureEventsCsvUseCase;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+
+        RecurrenceSerializer recurrenceSerializer = new RecurrenceSerializer();
+        EventMapper eventMapper = new EventMapper(recurrenceSerializer);
+        CalendarDbHelper dbHelper = new CalendarDbHelper(this);
+        EventDao eventDao = new EventDao(dbHelper, eventMapper);
+
+        eventRepository = new EventRepositoryImpl(eventDao, new RecurrenceEngine(), recurrenceSerializer);
+        getEventsForRangeUseCase = new GetEventsForRangeUseCase(eventRepository);
+        addEventUseCase = new AddEventUseCase(eventRepository);
+        updateEventUseCase = new UpdateEventUseCase(eventRepository);
+        deleteEventUseCase = new DeleteEventUseCase(eventRepository);
+        exportFutureEventsCsvUseCase = new ExportFutureEventsCsvUseCase(eventRepository, new CsvWriter());
+
+        ManifestGuards.assertNoNetworkPermissions(this);
+    }
+
+    public EventRepository getEventRepository() {
+        return eventRepository;
+    }
+
+    public GetEventsForRangeUseCase getGetEventsForRangeUseCase() {
+        return getEventsForRangeUseCase;
+    }
+
+    public AddEventUseCase getAddEventUseCase() {
+        return addEventUseCase;
+    }
+
+    public UpdateEventUseCase getUpdateEventUseCase() {
+        return updateEventUseCase;
+    }
+
+    public DeleteEventUseCase getDeleteEventUseCase() {
+        return deleteEventUseCase;
+    }
+
+    public ExportFutureEventsCsvUseCase getExportFutureEventsCsvUseCase() {
+        return exportFutureEventsCsvUseCase;
+    }
+}

@@ -1,0 +1,140 @@
+package com.kitten.offlinecalendar.data.db;
+
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import com.kitten.offlinecalendar.data.mapper.EventMapper;
+import com.kitten.offlinecalendar.domain.model.Event;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class EventDao {
+    private final CalendarDbHelper dbHelper;
+    private final EventMapper eventMapper;
+
+    public EventDao(CalendarDbHelper dbHelper, EventMapper eventMapper) {
+        this.dbHelper = dbHelper;
+        this.eventMapper = eventMapper;
+    }
+
+    public long insert(Event event, String recurrenceJson) {
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        ContentValues values = toValues(event, recurrenceJson, false);
+        return db.insert(CalendarDbHelper.TABLE_EVENTS, null, values);
+    }
+
+    public int update(Event event, String recurrenceJson) {
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        ContentValues values = toValues(event, recurrenceJson, true);
+        return db.update(CalendarDbHelper.TABLE_EVENTS, values, "id=?", new String[]{String.valueOf(event.id)});
+    }
+
+    public int delete(long eventId) {
+        SQLiteDatabase db = dbHelper.getWritableDatabase();
+        return db.delete(CalendarDbHelper.TABLE_EVENTS, "id=?", new String[]{String.valueOf(eventId)});
+    }
+
+    public Event getById(long eventId) {
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, "id=?", new String[]{String.valueOf(eventId)}, null, null, null);
+        try {
+            if (cursor.moveToFirst()) {
+                return eventMapper.fromCursor(cursor);
+            }
+            return null;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public List<Event> getAll() {
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, null, null, null, null, "start_utc_millis ASC");
+        try {
+            List<Event> items = new ArrayList<Event>();
+            while (cursor.moveToNext()) {
+                items.add(eventMapper.fromCursor(cursor));
+            }
+            return items;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public List<Event> querySinglesOverlapping(long rangeStartUtc, long rangeEndUtc) {
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        String selection = "type=? AND start_utc_millis<=? AND "
+                + "((end_utc_millis IS NULL AND start_utc_millis>=?) OR "
+                + "(end_utc_millis IS NOT NULL AND end_utc_millis>=?))";
+        String[] args = new String[]{
+                "SINGLE",
+                String.valueOf(rangeEndUtc),
+                String.valueOf(rangeStartUtc),
+                String.valueOf(rangeStartUtc)
+        };
+        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, selection, args, null, null, "start_utc_millis ASC");
+        try {
+            List<Event> items = new ArrayList<Event>();
+            while (cursor.moveToNext()) {
+                items.add(eventMapper.fromCursor(cursor));
+            }
+            return items;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    public List<Event> querySeriesPossiblyInRange(long rangeStartUtc, long rangeEndUtc) {
+        SQLiteDatabase db = dbHelper.getReadableDatabase();
+        String selection = "type!=? AND start_utc_millis<=? AND (recurrence_until_utc_millis IS NULL OR recurrence_until_utc_millis>=?)";
+        String[] args = new String[]{"SINGLE", String.valueOf(rangeEndUtc), String.valueOf(rangeStartUtc)};
+        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, selection, args, null, null, "start_utc_millis ASC");
+        try {
+            List<Event> items = new ArrayList<Event>();
+            while (cursor.moveToNext()) {
+                items.add(eventMapper.fromCursor(cursor));
+            }
+            return items;
+        } finally {
+            cursor.close();
+        }
+    }
+
+    private ContentValues toValues(Event event, String recurrenceJson, boolean updating) {
+        ContentValues values = new ContentValues();
+        values.put("type", event.type.name());
+        values.put("title", event.title);
+        values.put("notes", event.notes);
+        values.put("all_day", event.allDay ? 1 : 0);
+        values.put("start_utc_millis", event.startUtcMillis);
+
+        if (event.endUtcMillis == null) {
+            values.putNull("end_utc_millis");
+        } else {
+            values.put("end_utc_millis", event.endUtcMillis);
+        }
+
+        values.put("timezone_id", event.timezoneId);
+        values.put("recurrence_json", recurrenceJson);
+
+        if (event.recurrenceUntilUtcMillis == null) {
+            values.putNull("recurrence_until_utc_millis");
+        } else {
+            values.put("recurrence_until_utc_millis", event.recurrenceUntilUtcMillis);
+        }
+
+        if (event.recurrenceCount == null) {
+            values.putNull("recurrence_count");
+        } else {
+            values.put("recurrence_count", event.recurrenceCount);
+        }
+
+        if (!updating) {
+            values.put("created_utc_millis", event.createdUtcMillis);
+        }
+        values.put("updated_utc_millis", event.updatedUtcMillis);
+        return values;
+    }
+}
