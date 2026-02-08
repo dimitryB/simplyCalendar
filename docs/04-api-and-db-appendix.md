@@ -2,97 +2,75 @@
 
 ## 1. Internal API Surface (Use Cases)
 
-This app is offline and has no network API. The practical internal API is the use-case layer exposed from `OfflineCalendarApp`.
+No network API exists. Core app API is the use-case layer.
 
 ## 1.1 AddEventUseCase
 
 - Input: `Event`
-- Output: `long` (new row id)
-- Behavior: persists a new event row, including serialized recurrence JSON when applicable
+- Output: `long` row id
 
 ## 1.2 UpdateEventUseCase
 
-- Input: `Event` (must include `id`)
+- Input: `Event` (with `id`)
 - Output: none
-- Behavior: updates existing row by id
 
 ## 1.3 DeleteEventUseCase
 
 - Input: `long eventId`
 - Output: none
-- Behavior: deletes one row by id
-- Note: for recurring and birthday rows, this deletes the entire series (v1 semantics)
+- Notes: recurring/birthday delete removes full series row
 
 ## 1.4 GetEventsForRangeUseCase
 
-- Input: `DateRange` or `(long rangeStartUtc, long rangeEndUtc)`
+- Input: `DateRange` or `(rangeStartUtc, rangeEndUtc)`
 - Output: `List<EventInstance>`
-- Behavior:
-  - queries overlapping single events
-  - queries recurring/birthday candidates
-  - expands recurring candidates into in-range instances
-  - returns sorted list
+- Pipeline:
+  - query single overlaps
+  - query candidate series
+  - expand recurrences in range
+  - sort and return
 
 ## 1.5 ExportFutureEventsCsvUseCase
 
-- Input: `Context`, `int horizonDays`
-- Output: `File` (CSV)
-- Behavior:
-  - expands future events in `[now, now + horizonDays]`
-  - writes CSV to `cache/exports/`
-  - returns file for sharing via `FileProvider`
+- Input: `Context`, `horizonDays`
+- Output: CSV `File`
+- Writes into `cache/exports/`
 
 ## 2. Data Objects
 
-## 2.1 Event (stored row model)
+## 2.1 Event
 
-- `id`
-- `type`
-- `title`
-- `notes`
-- `allDay`
-- `startUtcMillis`
-- `endUtcMillis`
-- `timezoneId`
-- `recurrenceRule`
-- `recurrenceUntilUtcMillis`
-- `recurrenceCount`
-- `createdUtcMillis`
-- `updatedUtcMillis`
+Includes:
 
-## 2.2 EventInstance (derived model)
+- core fields (`id`, type, title, notes, allDay)
+- time fields (`startUtcMillis`, `endUtcMillis`, `timezoneId`)
+- recurrence fields
+- `markerCategory` (`DEFAULT`, `GREEN`)
 
-- `eventId`
-- `seriesId`
-- `type`
-- `title`
-- `notes`
-- `allDay`
-- `occurrenceStartUtcMillis`
-- `occurrenceEndUtcMillis`
-- `timezoneId`
+## 2.2 EventInstance
 
-## 2.3 RecurrenceRule
+Includes:
 
-- `frequency`: `DAILY | WEEKLY | MONTHLY | YEARLY`
-- `interval`
-- `byWeekDays`
-- `byMonthDay`
-- `byMonth`
-- `endCondition`: `NONE | UNTIL | COUNT`
-- `untilUtcMillis`
-- `count`
+- source identifiers (`eventId`, `seriesId`)
+- occurrence window
+- event metadata
+- `markerCategory`
+
+## 2.3 EventMarkerCategory
+
+- `DEFAULT`
+- `GREEN`
 
 ## 3. Database Appendix
 
 ## 3.1 DB Info
 
-- DB file: `calendar.db`
-- Helper: `CalendarDbHelper`
-- Table: `events`
-- Version: `1`
+- DB: `calendar.db`
+- helper: `CalendarDbHelper`
+- table: `events`
+- DB version: `2`
 
-## 3.2 Table Definition
+## 3.2 Table Definition (current)
 
 ```sql
 CREATE TABLE events (
@@ -107,28 +85,41 @@ CREATE TABLE events (
   recurrence_json TEXT NULL,
   recurrence_until_utc_millis INTEGER NULL,
   recurrence_count INTEGER NULL,
+  marker_category TEXT NOT NULL DEFAULT 'DEFAULT',
   created_utc_millis INTEGER NOT NULL,
   updated_utc_millis INTEGER NOT NULL
 );
 ```
 
-## 3.3 Indexes
+## 3.3 Migration
+
+```sql
+ALTER TABLE events ADD COLUMN marker_category TEXT NOT NULL DEFAULT 'DEFAULT';
+```
+
+## 3.4 Indexes
 
 ```sql
 CREATE INDEX idx_events_start ON events(start_utc_millis);
 CREATE INDEX idx_events_type ON events(type);
 ```
 
-## 3.4 Query Patterns
+## 4. UI Marker Contract
 
-- single overlap query
-- series candidate query for recurrence expansion
-- point lookup by id
-- full list for diagnostics
+Marker color mapping:
 
-## 4. CSV Contract Appendix
+- birthday type -> red
+- green category -> green
+- recurring type -> black
+- default -> blue
 
-Columns are emitted in this order:
+Rendered order per month cell:
+
+- red, green, black, blue
+
+## 5. CSV Contract
+
+Column order:
 
 1. `occurrence_start_local`
 2. `occurrence_end_local`
@@ -138,18 +129,3 @@ Columns are emitted in this order:
 6. `notes`
 7. `series_id`
 8. `timezone_id`
-
-Date formatting:
-
-- all-day: `yyyy-MM-dd`
-- timed: `yyyy-MM-dd HH:mm`
-
-## 5. Manifest/Permission Appendix
-
-- Forbidden permissions not present:
-  - `android.permission.INTERNET`
-  - `android.permission.ACCESS_NETWORK_STATE`
-  - external storage permissions
-- Export relies on:
-  - `androidx.core.content.FileProvider`
-  - cache path mapping in `res/xml/file_paths.xml`

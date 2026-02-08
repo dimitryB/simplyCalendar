@@ -2,143 +2,110 @@
 
 ## 1. Product Summary
 
-Simply Calendar is an **offline-only** Android calendar application focused on:
+Simply Calendar is an offline-only Android calendar app (API 14+) with:
 
-- API 14+ compatibility (Android 4.0+)
-- no network access
+- dark-only UI
+- OpenDyslexic font support
 - no dangerous permissions
-- dark-only visual design
-- OpenDyslexic typography support
+- internal SQLite storage only
+- CSV export through `FileProvider` (no storage permission)
 
-The app stores all data in private app storage and exports CSV files using `FileProvider` sharing, without external storage permissions.
+## 2. Home and Navigation
 
-## 2. Core User Features
+Home screen now has:
 
-## 2.1 Calendar Navigation
+- top row: `Month` / `Week` selector (Month default), `Prev`, `Next`
+- second row: `Today`, `Add Event`, `Export CSV`
 
-- View selector with three modes:
-  - `Month`
-  - `Week`
-  - `Day`
-- Global navigation controls:
-  - `Today` (jump to current date)
-  - `Prev` / `Next` (moves by month/week/day based on active mode)
-- Actions:
-  - `Add Event`
-  - `Export CSV`
+Behavior:
 
-## 2.2 Month View
+- `Prev/Next` changes week in Week mode
+- `Prev/Next` changes month page in Month mode
+- Month pages are swipeable forward/backward across many months
+- Week and month day taps open the day timeline page for that date
 
-- 7-column monthly calendar grid (6 rows / 42 cells)
-- Day cells include:
-  - day number
-  - visual marker for days containing events
-- Selecting a day updates the event list shown below the grid
+## 3. Month View
 
-## 2.3 Week View
+- weekday header is shown: `Mon Tue Wed Thu Fri Sat Sun`
+- first day-of-week is Monday
+- 6x7 month grid per page
+- day markers are shown with fixed priority/order:
+  1. red (birthday)
+  2. green (green category)
+  3. black (recurring)
+  4. blue (default event)
 
-- Seven day buckets shown for the selected week
-- Each day displays ordered event lines (time/title)
-- All-day entries are labeled `All-day`
+## 4. Week View
 
-## 2.4 Day View
+- 7-day weekly list
+- each day row shows event lines (time + title)
+- all-day events are labeled
+- tapping a day row opens day timeline for that day
 
-- List of events for selected date
-- Sorting behavior:
-  - all-day items first
-  - timed items by start time
-  - then title
-- Tapping an item opens edit flow
+## 5. Today / Day Timeline Screen
 
-## 2.5 Event CRUD
+`Today` opens a dedicated day timeline screen with:
 
-Event editor supports:
+- selected date at top
+- `Prev` / `Next`
+- `Today` / `Add Event` / `Back`
+- 24-hour timeline (`HH:mm`)
+- continuous scrolling across midnight into adjacent days
 
-- create event
-- edit event
-- delete event
+## 6. Event Editing and CRUD
 
-Common fields:
+Editor supports create/edit/delete.
 
-- title (required)
-- notes (optional)
-- all-day flag
-- start datetime
-- end datetime (for timed events)
-- timezone id (captured from device timezone)
+Common behavior:
 
-## 2.6 Event Types
+- title required
+- title field focused on open (cursor active)
+- save and cancel actions
 
-### Single
+Updated form behavior:
 
-- one-time event
-- recurrence fields cleared
+- separate date and time controls for start/end
+- date display format: `dd MMM yyyy`
+- timezone shown above start/end and editable
 
-### Recurring
+Birthday behavior:
 
-- recurrence rule editor supports:
-  - frequency: daily / weekly / monthly / yearly
-  - interval >= 1
-  - weekly weekdays selection
-  - monthly day-of-month
-  - end condition: none, until date, or count
+- date only (no time controls)
+- marker is always red
 
-### Birthday
+Non-birthday behavior:
 
-- modeled as yearly recurring all-day event
-- recurrence auto-forced to yearly
+- optional `Green category` checkbox
+- green category appears as green month dot
 
-## 2.7 Recurrence Behavior
+## 7. Event Types and Recurrence
 
-- occurrences are generated **on demand** for requested date ranges
-- monthly edge case handling:
-  - if target day does not exist in month (e.g. 31 in April), event is placed on month end
-- series delete behavior in v1:
-  - deleting recurring/birthday event removes entire series
+Supported types:
 
-## 2.8 Export CSV
+- `SINGLE`
+- `RECURRING` (daily/weekly/monthly/yearly)
+- `BIRTHDAY` (yearly all-day)
 
-- export horizon options:
-  - 30 / 90 / 180 / 365 / custom days
-- export includes future events in selected horizon
-- output location:
-  - app internal cache: `cache/exports/`
-- file naming:
-  - `calendar_export_YYYYMMDD_HHMM.csv`
-- share mechanism:
-  - `ACTION_SEND` with `content://` URI from `FileProvider`
-  - `FLAG_GRANT_READ_URI_PERMISSION`
+Recurrence expansion is on-demand by date range.
+Monthly edge case is handled (e.g., 31st rolls to month end).
+Delete semantics remain series-level for recurring/birthday in v1.
 
-CSV columns:
+## 8. Data and Export
 
-- `occurrence_start_local`
-- `occurrence_end_local`
-- `all_day`
-- `type`
-- `title`
-- `notes`
-- `series_id`
-- `timezone_id`
+Storage:
 
-## 3. Security, Privacy, and Compliance Features
+- app-private SQLite database (`calendar.db`)
+- DB now includes marker category field for dot rendering
 
-- no `INTERNET` permission
-- no `ACCESS_NETWORK_STATE` permission
+Export:
+
+- horizon options: 30/90/180/365/custom days
+- CSV generated in internal cache (`cache/exports/`)
+- shared via `ACTION_SEND` + `FileProvider` URI grant
+
+## 9. Compliance
+
+- no `INTERNET`
+- no `ACCESS_NETWORK_STATE`
 - no external storage permissions
-- no network SDKs or remote resources
-- all persistence via internal SQLite DB (`calendar.db`)
-- export via app-private cache + `FileProvider`
-
-## 4. Accessibility and Visual Design
-
-- forced dark mode (`MODE_NIGHT_YES`)
-- dark theme resource set only
-- OpenDyslexic font application:
-  - toolbar title
-  - text widgets across activity/fragment view trees
-
-## 5. Current v1 Boundaries
-
-- no per-instance recurrence exceptions
-- no cross-device sync / cloud backup (by design)
-- no in-app reminder/notification scheduling in current implementation
+- no network SDKs

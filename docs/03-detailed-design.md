@@ -1,234 +1,137 @@
 # Simply Calendar: Detailed Design
 
-## 1. Project Structure
+## 1. Module and Packages
 
-- Package root: `com.kitten.offlinecalendar`
-- Single Gradle module: `:app`
-- Key package layout:
-  - `ui` (screens/components)
-  - `domain/model` and `domain/usecase`
-  - `data/db`, `data/repository`, `data/mapper`
+- Module: `:app`
+- Root package: `com.kitten.offlinecalendar`
+- Key packages:
+  - `ui`
+  - `domain/model`, `domain/usecase`
+  - `data/db`, `data/mapper`, `data/repository`
   - `util/datetime`, `util/recurrence`, `util/csv`, `util/font`, `util/guards`
 
-## 2. Data Model and Persistence
+## 2. Database Design
 
-## 2.1 SQLite Database
+Helper: `CalendarDbHelper`
 
-Database helper: `CalendarDbHelper`
-
-- DB name: `calendar.db`
-- version: `1`
+- DB file: `calendar.db`
+- version: `2`
 - table: `events`
 
-Schema:
+Columns:
 
-- `id INTEGER PRIMARY KEY AUTOINCREMENT`
-- `type TEXT NOT NULL` (`SINGLE | RECURRING | BIRTHDAY`)
-- `title TEXT NOT NULL`
-- `notes TEXT NULL`
-- `all_day INTEGER NOT NULL` (0/1)
-- `start_utc_millis INTEGER NOT NULL`
-- `end_utc_millis INTEGER NULL`
-- `timezone_id TEXT NULL`
-- `recurrence_json TEXT NULL`
-- `recurrence_until_utc_millis INTEGER NULL`
-- `recurrence_count INTEGER NULL`
-- `created_utc_millis INTEGER NOT NULL`
-- `updated_utc_millis INTEGER NOT NULL`
+- `id`, `type`, `title`, `notes`, `all_day`
+- `start_utc_millis`, `end_utc_millis`, `timezone_id`
+- `recurrence_json`, `recurrence_until_utc_millis`, `recurrence_count`
+- `marker_category` (`DEFAULT` or `GREEN`)
+- `created_utc_millis`, `updated_utc_millis`
+
+Migration:
+
+- v1 -> v2 adds `marker_category` with default `DEFAULT`
 
 Indexes:
 
-- `idx_events_start` on `start_utc_millis`
-- `idx_events_type` on `type`
+- `idx_events_start`
+- `idx_events_type`
 
-## 2.2 Recurrence JSON Format
+## 3. Domain Model Details
 
-`recurrence_json` stores compact rule data serialized by `RecurrenceSerializer`:
+- `Event`
+  - persisted row model
+  - includes `markerCategory`
+- `EventInstance`
+  - in-range expanded occurrence model
+  - includes `markerCategory`
+- `EventMarkerCategory`
+  - enum: `DEFAULT`, `GREEN`
+- `RecurrenceRule`
+  - frequency/interval/byWeekDays/byMonthDay/end condition
 
-- `freq`: `DAILY|WEEKLY|MONTHLY|YEARLY`
-- `interval`: integer >= 1
-- `byWeekDays`: array of `Calendar` weekday ints (weekly)
-- `byMonthDay`: integer day of month
-- `byMonth`: integer month (birthday/yearly use)
-- `endCondition`: `NONE|UNTIL|COUNT`
-- `untilUtcMillis`: UTC millis
-- `count`: max occurrence count
+## 4. Home and Calendar UX Design
 
-## 3. Query and Expansion Pipeline
+## 4.1 MainActivity
 
-Implemented in `EventRepositoryImpl.getEventsForRange(...)`.
+- two home rows:
+  - row 1: mode selector (`Month`, `Week`) + `Prev/Next`
+  - row 2: `Today`, `Add Event`, `Export CSV`
+- `Today` opens `DayTimelineActivity`
+- in month mode, `Prev/Next` pages month pager
+- in week mode, `Prev/Next` shifts week anchor
 
-## 3.1 Single Events
+## 4.2 MonthFragment
 
-DAO query selects `SINGLE` rows overlapping range.
+- month paging via `ViewPager`
+- each page uses `view_month_page.xml`
+- weekday header fixed Mon..Sun
+- grid starts from Monday offset
+- day-cell markers are computed from in-range instances
+- marker rendering priority:
+  - birthday -> red
+  - green category -> green
+  - recurring -> black
+  - default -> blue
 
-Overlap behavior:
+## 4.3 WeekFragment
 
-- starts before range end
-- and either:
-  - no end and start >= range start
-  - or end >= range start
+- week range uses Monday-first calculation (`RangeUtil.weekRange`)
+- day rows are clickable and open day timeline
 
-## 3.2 Series Events
+## 4.4 DayTimelineActivity
 
-DAO fetches non-single rows that may produce occurrences in range.
+- timeline data is generated as hourly slots over a moving window
+- when user scrolls near window edges, window reloads centered on visible day
+- supports natural cross-midnight exploration into neighboring days
+- top date label tracks currently visible day
 
-Each series is expanded in-memory by `RecurrenceEngine`:
+## 5. Event Editor Design
 
-- computes effective stop limit from:
-  - row-level `recurrence_until_utc_millis`
-  - rule-level `untilUtcMillis`
-- computes effective count limit from:
-  - row-level `recurrence_count`
-  - rule-level `count`
-- generates only occurrences within requested range
+`EventEditActivity` changes:
 
-## 3.3 Sorting
+- title auto-focused on open
+- start/end split into date and time controls
+- date display `dd MMM yyyy`
+- timezone spinner shown above start/end
+- `Save` and `Cancel` buttons
 
-Instances sorted by:
+Behavior by event type:
 
-1. all-day before timed
-2. start time ascending
-3. title (case-insensitive)
+- Birthday:
+  - date-only start
+  - time controls hidden
+  - all-day enforced
+  - marker category forced default (red marker via type)
 
-## 4. Recurrence Engine Details
+- Non-birthday:
+  - optional all-day
+  - optional `Green category`
 
-## 4.1 Daily
+Persistence:
 
-- step by `interval` days from base start
-- stop on range end, until date, or count
+- editor maps UI fields to `Event`
+- save uses add/update use cases
+- delete keeps v1 series-delete semantics for recurring/birthday rows
 
-## 4.2 Weekly
+## 6. Marker Rendering Rules
 
-- supports multi-weekday selection
-- defaults to base start weekday when no weekdays chosen
-- checks week interval alignment from normalized week start
+In month cells markers are rendered in this exact order:
 
-## 4.3 Monthly
+1. red (birthday)
+2. green (non-birthday with green category)
+3. black (recurring not already mapped above)
+4. blue (default single events)
 
-- uses `byMonthDay` or base day
-- if day exceeds month max, clamps to month end
+## 7. Timeline and Date/Time Format Rules
 
-## 4.4 Yearly
+- timeline hour labels use 24-hour format (`HH:00`)
+- timeline event times use 24-hour format (`HH:mm`)
+- editor date buttons use `dd MMM yyyy`
 
-- uses `byMonth` + `byMonthDay` when provided
-- day-of-month clamps to month end if needed
+## 8. Testing and Build Verification
 
-## 4.5 Occurrence Materialization
+Validated locally:
 
-`EventInstance` is created with:
+- `./gradlew :app:assembleDebug`
+- `./gradlew :app:testDebugUnitTest`
 
-- source series id (`seriesId`)
-- derived occurrence start/end
-- original event metadata (`type`, `title`, `notes`, `timezoneId`)
-
-## 5. UI Design Details
-
-## 5.1 Main Activity
-
-`MainActivity` responsibilities:
-
-- mode switching (`MONTH`, `WEEK`, `DAY`)
-- anchor date navigation
-- start create/edit flow
-- start export flow and share result URI
-
-## 5.2 Month Fragment
-
-- computes 42-cell month grid window
-- marks cells with event presence
-- keeps selected day state
-- shows selected day event list below grid
-
-## 5.3 Week Fragment
-
-- computes week range
-- groups instances into 7 day buckets
-- renders compact per-day event summary
-
-## 5.4 Day Fragment
-
-- computes day range
-- renders sorted list via `DayAdapter`
-- item click triggers edit
-
-## 5.5 Event Editing
-
-`EventEditActivity` maps form input to domain object:
-
-- `SINGLE`: clears recurrence fields
-- `RECURRING`: uses `RecurrenceEditorView` values
-- `BIRTHDAY`: forces yearly/all-day recurrence and month/day from selected start date
-
-Validation and normalization:
-
-- title required
-- timed end auto-corrected if before start
-- timezone defaults to device timezone id
-
-Delete semantics:
-
-- delete removes entire event row (full series for recurring/birthday)
-
-## 6. CSV Export Design
-
-Use case: `ExportFutureEventsCsvUseCase`
-
-- input: horizon in days
-- range: `[now, now + horizon]`
-- source: repository range expansion pipeline
-- output folder: `cache/exports`
-- filename format: `calendar_export_YYYYMMDD_HHMM.csv`
-
-CSV writer:
-
-- UTF-8 output
-- RFC4180-style escaping for commas/quotes/newlines
-- all-day rows use date-only local formatting
-- timed rows use local date-time formatting
-
-## 7. Theming and Font Application
-
-- app theme: `Theme.OfflineCalendar.Dark` (`NoActionBar`)
-- runtime mode force: `MODE_NIGHT_YES`
-- OpenDyslexic application:
-  - toolbar title via `CustomTypefaceSpan`
-  - recursive view tree application via `TypefaceUtil.applyToViewTree(...)`
-- fallback font behavior:
-  - if custom font unavailable, defaults to `Typeface.SANS_SERIF`
-
-## 8. Manifest and Share Configuration
-
-Manifest characteristics:
-
-- no network permissions
-- no storage permissions
-- `FileProvider` authority: `${applicationId}.fileprovider`
-- provider paths file: `res/xml/file_paths.xml` with `cache-path` for `exports/`
-
-Share intent:
-
-- `ACTION_SEND`
-- `text/csv`
-- stream extra with content URI
-- `FLAG_GRANT_READ_URI_PERMISSION`
-
-## 9. Testing Assets
-
-Current tests include:
-
-- recurrence engine behavior:
-  - weekly multi-day generation
-  - monthly 31st fallback to month-end
-  - count-based stop
-- manifest permission guard test:
-  - verifies absence of network/storage permissions in manifest text
-
-## 10. Extension Points
-
-Recommended next enhancements:
-
-- recurrence exceptions table for per-instance edits/deletes
-- DB schema migration path (`onUpgrade`) for future versions
-- instrumentation/UI tests for API 14/16/19 compatibility matrix
-- optional import capability from CSV/ICS while preserving offline constraints
+Existing unit tests still cover recurrence correctness and manifest permission checks.
