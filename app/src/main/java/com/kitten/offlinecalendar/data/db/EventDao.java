@@ -130,6 +130,7 @@ public class EventDao {
         } else {
             values.put("recurrence_count", event.recurrenceCount);
         }
+        values.put("marker_category", event.markerCategory == null ? "DEFAULT" : event.markerCategory.name());
 
         if (!updating) {
             values.put("created_utc_millis", event.createdUtcMillis);

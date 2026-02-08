@@ -17,12 +17,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class WeekAdapter extends RecyclerView.Adapter<WeekAdapter.Holder> {
+    public interface Listener {
+        void onDayClicked(long dayStartUtcMillis);
+    }
+
     public static class DayBucket {
         public long dayStartUtcMillis;
         public List<EventInstance> events = new ArrayList<EventInstance>();
     }
 
     private final List<DayBucket> buckets = new ArrayList<DayBucket>();
+    private final Listener listener;
+
+    public WeekAdapter(Listener listener) {
+        this.listener = listener;
+    }
 
     public void setBuckets(List<DayBucket> newBuckets) {
         buckets.clear();
@@ -42,8 +51,16 @@ public class WeekAdapter extends RecyclerView.Adapter<WeekAdapter.Holder> {
 
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
-        DayBucket bucket = buckets.get(position);
+        final DayBucket bucket = buckets.get(position);
         holder.dayHeader.setText(TimeUtil.formatDayLabel(bucket.dayStartUtcMillis, null));
+        holder.itemView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (listener != null) {
+                    listener.onDayClicked(bucket.dayStartUtcMillis);
+                }
+            }
+        });
 
         if (bucket.events.isEmpty()) {
             holder.dayEvents.setText("No events");

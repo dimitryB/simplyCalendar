@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public class CalendarDbHelper extends SQLiteOpenHelper {
     public static final String DB_NAME = "calendar.db";
-    public static final int DB_VERSION = 1;
+    public static final int DB_VERSION = 2;
 
     public static final String TABLE_EVENTS = "events";
 
@@ -28,6 +28,7 @@ public class CalendarDbHelper extends SQLiteOpenHelper {
                 + "recurrence_json TEXT NULL,"
                 + "recurrence_until_utc_millis INTEGER NULL,"
                 + "recurrence_count INTEGER NULL,"
+                + "marker_category TEXT NOT NULL DEFAULT 'DEFAULT',"
                 + "created_utc_millis INTEGER NOT NULL,"
                 + "updated_utc_millis INTEGER NOT NULL"
                 + ");");
@@ -38,6 +39,8 @@ public class CalendarDbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Keep incremental migration points for future DB versions.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE events ADD COLUMN marker_category TEXT NOT NULL DEFAULT 'DEFAULT';");
+        }
     }
 }

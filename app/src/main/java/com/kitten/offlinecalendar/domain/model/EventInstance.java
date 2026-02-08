@@ -7,6 +7,7 @@ public class EventInstance {
     public String title;
     public String notes;
     public boolean allDay;
+    public EventMarkerCategory markerCategory = EventMarkerCategory.DEFAULT;
     public long occurrenceStartUtcMillis;
     public Long occurrenceEndUtcMillis;
     public String timezoneId;

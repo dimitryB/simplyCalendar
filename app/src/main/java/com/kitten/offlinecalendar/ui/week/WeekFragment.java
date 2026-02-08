@@ -1,5 +1,6 @@
 package com.kitten.offlinecalendar.ui.week;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -25,13 +26,18 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 
-public class WeekFragment extends Fragment {
+public class WeekFragment extends Fragment implements WeekAdapter.Listener {
+    public interface Listener {
+        void onOpenDayRequested(long dayStartUtcMillis);
+    }
+
     private static final String ARG_ANCHOR = "arg_anchor";
 
     private long anchorUtcMillis;
     private GetEventsForRangeUseCase getEventsForRangeUseCase;
     private WeekAdapter adapter;
     private TextView txtWeekLabel;
+    private Listener listener;
 
     public static WeekFragment newInstance(long anchorUtcMillis) {
         Bundle args = new Bundle();
@@ -39,6 +45,14 @@ public class WeekFragment extends Fragment {
         WeekFragment fragment = new WeekFragment();
         fragment.setArguments(args);
         return fragment;
+    }
+
+    @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        if (context instanceof Listener) {
+            listener = (Listener) context;
+        }
     }
 
     @Nullable
@@ -60,7 +74,7 @@ public class WeekFragment extends Fragment {
         txtWeekLabel = root.findViewById(R.id.txtWeekLabel);
         RecyclerView recyclerView = root.findViewById(R.id.weekRecycler);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
-        adapter = new WeekAdapter();
+        adapter = new WeekAdapter(this);
         recyclerView.setAdapter(adapter);
 
         refresh();
@@ -99,5 +113,12 @@ public class WeekFragment extends Fragment {
             }
         }
         return buckets;
+    }
+
+    @Override
+    public void onDayClicked(long dayStartUtcMillis) {
+        if (listener != null) {
+            listener.onOpenDayRequested(dayStartUtcMillis);
+        }
     }
 }

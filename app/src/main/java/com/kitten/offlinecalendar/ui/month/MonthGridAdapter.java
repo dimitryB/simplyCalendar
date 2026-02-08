@@ -18,8 +18,8 @@ public class MonthGridAdapter extends BaseAdapter {
         public long dayStartUtcMillis;
         public int dayNumber;
         public boolean inCurrentMonth;
-        public boolean hasEvents;
         public boolean selected;
+        public List<Integer> markerDrawableResIds = new ArrayList<Integer>();
     }
 
     private final List<Cell> cells = new ArrayList<Cell>();
@@ -62,12 +62,25 @@ public class MonthGridAdapter extends BaseAdapter {
 
         Cell cell = getItem(position);
         TextView dayNumber = view.findViewById(R.id.txtDayNumber);
-        View marker = view.findViewById(R.id.viewMarker);
+        View dot1 = view.findViewById(R.id.dot1);
+        View dot2 = view.findViewById(R.id.dot2);
+        View dot3 = view.findViewById(R.id.dot3);
+        View dot4 = view.findViewById(R.id.dot4);
 
         dayNumber.setText(String.valueOf(cell.dayNumber));
         dayNumber.setAlpha(cell.inCurrentMonth ? 1f : 0.4f);
-        marker.setVisibility(cell.hasEvents ? View.VISIBLE : View.GONE);
         view.setBackgroundResource(cell.selected ? R.drawable.bg_selected : R.drawable.bg_surface);
+
+        View[] dots = new View[]{dot1, dot2, dot3, dot4};
+        for (int i = 0; i < dots.length; i++) {
+            dots[i].setVisibility(View.GONE);
+        }
+
+        int size = Math.min(dots.length, cell.markerDrawableResIds.size());
+        for (int i = 0; i < size; i++) {
+            dots[i].setVisibility(View.VISIBLE);
+            dots[i].setBackgroundResource(cell.markerDrawableResIds.get(i));
+        }
         return view;
     }
 }

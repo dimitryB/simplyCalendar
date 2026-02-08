@@ -106,6 +106,7 @@ public class EventRepositoryImpl implements EventRepository {
         instance.title = event.title;
         instance.notes = event.notes;
         instance.allDay = event.allDay;
+        instance.markerCategory = event.markerCategory;
         instance.occurrenceStartUtcMillis = event.startUtcMillis;
         instance.occurrenceEndUtcMillis = event.endUtcMillis;
         instance.timezoneId = event.timezoneId;

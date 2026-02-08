@@ -219,6 +219,7 @@ public class RecurrenceEngine {
         instance.title = series.title;
         instance.notes = series.notes;
         instance.allDay = series.allDay;
+        instance.markerCategory = series.markerCategory;
         instance.occurrenceStartUtcMillis = occurrenceStart;
         instance.occurrenceEndUtcMillis = duration > 0 ? occurrenceStart + duration : null;
         instance.timezoneId = series.timezoneId;

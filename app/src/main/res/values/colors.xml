@@ -7,7 +7,10 @@
     <color name="surface_dark">#1A222B</color>
     <color name="text_primary">#EAF2F8</color>
     <color name="text_secondary">#A8B8C6</color>
-    <color name="event_marker">#4DD0E1</color>
+    <color name="dot_red">#EF5350</color>
+    <color name="dot_green">#66BB6A</color>
+    <color name="dot_black">#222222</color>
+    <color name="dot_blue">#42A5F5</color>
     <color name="selected_bg">#2C3D50</color>
     <color name="danger">#EF5350</color>
 </resources>

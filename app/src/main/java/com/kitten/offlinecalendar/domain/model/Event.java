@@ -12,6 +12,7 @@ public class Event {
     public RecurrenceRule recurrenceRule;
     public Long recurrenceUntilUtcMillis;
     public Integer recurrenceCount;
+    public EventMarkerCategory markerCategory = EventMarkerCategory.DEFAULT;
     public long createdUtcMillis;
     public long updatedUtcMillis;
 
@@ -28,6 +29,7 @@ public class Event {
         copy.recurrenceRule = this.recurrenceRule;
         copy.recurrenceUntilUtcMillis = this.recurrenceUntilUtcMillis;
         copy.recurrenceCount = this.recurrenceCount;
+        copy.markerCategory = this.markerCategory;
         copy.createdUtcMillis = this.createdUtcMillis;
         copy.updatedUtcMillis = this.updatedUtcMillis;
         return copy;

@@ -5,49 +5,47 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.GridView;
 import android.widget.AdapterView;
+import android.widget.GridView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager.widget.PagerAdapter;
+import androidx.viewpager.widget.ViewPager;
 
 import com.kitten.offlinecalendar.OfflineCalendarApp;
 import com.kitten.offlinecalendar.R;
-import com.kitten.offlinecalendar.domain.model.DateRange;
+import com.kitten.offlinecalendar.domain.model.EventMarkerCategory;
 import com.kitten.offlinecalendar.domain.model.EventInstance;
+import com.kitten.offlinecalendar.domain.model.EventType;
 import com.kitten.offlinecalendar.domain.usecase.GetEventsForRangeUseCase;
-import com.kitten.offlinecalendar.ui.day.DayAdapter;
 import com.kitten.offlinecalendar.util.datetime.RangeUtil;
 import com.kitten.offlinecalendar.util.datetime.TimeUtil;
 import com.kitten.offlinecalendar.util.font.TypefaceUtil;
 
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.TimeZone;
 
-public class MonthFragment extends Fragment implements DayAdapter.Listener {
+public class MonthFragment extends Fragment {
     public interface Listener {
-        void onEditEventRequested(long eventId);
+        void onOpenDayRequested(long dayStartUtcMillis);
     }
 
     private static final String ARG_ANCHOR = "arg_anchor";
+    private static final int PAGE_COUNT = 2400;
+    private static final int CENTER_PAGE = PAGE_COUNT / 2;
 
-    private long anchorUtcMillis;
-    private long selectedDayStartUtcMillis;
+    private long baseMonthStartUtcMillis;
     private GetEventsForRangeUseCase getEventsForRangeUseCase;
-    private MonthGridAdapter monthGridAdapter;
-    private DayAdapter dayAdapter;
-    private TextView txtMonthLabel;
-    private TextView txtSelectedDay;
     private Listener listener;
+    private ViewPager monthPager;
 
     public static MonthFragment newInstance(long anchorUtcMillis) {
         Bundle args = new Bundle();
@@ -75,61 +73,80 @@ public class MonthFragment extends Fragment implements DayAdapter.Listener {
         OfflineCalendarApp app = (OfflineCalendarApp) requireContext().getApplicationContext();
         getEventsForRangeUseCase = app.getGetEventsForRangeUseCase();
 
-        if (getArguments() != null) {
-            anchorUtcMillis = getArguments().getLong(ARG_ANCHOR, TimeUtil.nowUtcMillis());
-        } else {
-            anchorUtcMillis = TimeUtil.nowUtcMillis();
-        }
-        selectedDayStartUtcMillis = TimeUtil.startOfDayUtc(anchorUtcMillis, null);
+        long anchorUtcMillis = getArguments() == null
+                ? TimeUtil.nowUtcMillis()
+                : getArguments().getLong(ARG_ANCHOR, TimeUtil.nowUtcMillis());
+        baseMonthStartUtcMillis = monthStartUtc(anchorUtcMillis);
 
-        txtMonthLabel = root.findViewById(R.id.txtMonthLabel);
-        txtSelectedDay = root.findViewById(R.id.txtSelectedDay);
+        monthPager = root.findViewById(R.id.monthPager);
+        monthPager.setAdapter(new MonthPagerAdapter(inflater));
+        monthPager.setCurrentItem(CENTER_PAGE, false);
+        monthPager.setOffscreenPageLimit(1);
 
-        GridView monthGrid = root.findViewById(R.id.monthGrid);
-        monthGridAdapter = new MonthGridAdapter(requireContext());
-        monthGrid.setAdapter(monthGridAdapter);
-        monthGrid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                MonthGridAdapter.Cell cell = monthGridAdapter.getItem(position);
-                selectedDayStartUtcMillis = cell.dayStartUtcMillis;
-                refresh();
-            }
-        });
-
-        RecyclerView dayEvents = root.findViewById(R.id.dayEventsRecycler);
-        dayEvents.setLayoutManager(new LinearLayoutManager(requireContext()));
-        dayAdapter = new DayAdapter(this);
-        dayEvents.setAdapter(dayAdapter);
-
-        refresh();
         return root;
     }
 
-    public void refresh() {
-        if (txtMonthLabel == null) {
+    public void moveByMonths(int delta) {
+        if (monthPager == null) {
             return;
         }
-
-        txtMonthLabel.setText(TimeUtil.formatMonthLabel(anchorUtcMillis, null));
-
-        MonthBuildResult result = buildMonthCells(anchorUtcMillis, selectedDayStartUtcMillis);
-        monthGridAdapter.setCells(result.cells);
-
-        txtSelectedDay.setText(TimeUtil.formatDayLabel(selectedDayStartUtcMillis, null));
-        dayAdapter.setItems(getEventsForRangeUseCase.execute(RangeUtil.dayRange(selectedDayStartUtcMillis, null)));
+        monthPager.setCurrentItem(monthPager.getCurrentItem() + delta, true);
     }
 
-    @Override
-    public void onEventClicked(EventInstance instance) {
-        if (listener != null) {
-            listener.onEditEventRequested(instance.eventId);
+    private class MonthPagerAdapter extends PagerAdapter {
+        private final LayoutInflater inflater;
+
+        MonthPagerAdapter(LayoutInflater inflater) {
+            this.inflater = inflater;
+        }
+
+        @Override
+        public int getCount() {
+            return PAGE_COUNT;
+        }
+
+        @Override
+        public boolean isViewFromObject(@NonNull View view, @NonNull Object object) {
+            return view == object;
+        }
+
+        @NonNull
+        @Override
+        public Object instantiateItem(@NonNull ViewGroup container, int position) {
+            View pageView = inflater.inflate(R.layout.view_month_page, container, false);
+            TypefaceUtil.applyToViewTree(requireContext(), pageView);
+
+            final long monthStart = monthForPage(position);
+            final TextView monthLabel = pageView.findViewById(R.id.txtMonthLabel);
+            monthLabel.setText(TimeUtil.formatMonthLabel(monthStart, null));
+
+            GridView monthGrid = pageView.findViewById(R.id.monthGrid);
+            final MonthGridAdapter adapter = new MonthGridAdapter(requireContext());
+            adapter.setCells(buildMonthCells(monthStart));
+            monthGrid.setAdapter(adapter);
+            monthGrid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+                @Override
+                public void onItemClick(AdapterView<?> parent, View view, int pagePosition, long id) {
+                    MonthGridAdapter.Cell cell = adapter.getItem(pagePosition);
+                    if (listener != null) {
+                        listener.onOpenDayRequested(cell.dayStartUtcMillis);
+                    }
+                }
+            });
+
+            container.addView(pageView);
+            return pageView;
+        }
+
+        @Override
+        public void destroyItem(@NonNull ViewGroup container, int position, @NonNull Object object) {
+            container.removeView((View) object);
         }
     }
 
-    private MonthBuildResult buildMonthCells(long monthAnchorUtc, long selectedUtc) {
+    private List<MonthGridAdapter.Cell> buildMonthCells(long monthStartUtc) {
         Calendar monthCal = Calendar.getInstance(TimeZone.getDefault(), Locale.US);
-        monthCal.setTimeInMillis(monthAnchorUtc);
+        monthCal.setTimeInMillis(monthStartUtc);
         monthCal.set(Calendar.DAY_OF_MONTH, 1);
         monthCal.set(Calendar.HOUR_OF_DAY, 0);
         monthCal.set(Calendar.MINUTE, 0);
@@ -137,7 +154,7 @@ public class MonthFragment extends Fragment implements DayAdapter.Listener {
         monthCal.set(Calendar.MILLISECOND, 0);
 
         int currentMonth = monthCal.get(Calendar.MONTH);
-        int offset = monthCal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
+        int offset = monthCal.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY;
         if (offset < 0) {
             offset += 7;
         }
@@ -149,9 +166,15 @@ public class MonthFragment extends Fragment implements DayAdapter.Listener {
         long gridEnd = RangeUtil.dayRange(endCal.getTimeInMillis(), null).endUtcMillis;
 
         List<EventInstance> inGrid = getEventsForRangeUseCase.execute(gridStart, gridEnd);
-        Set<Long> daysWithEvents = new HashSet<Long>();
+        Map<Long, boolean[]> dayMarkers = new HashMap<Long, boolean[]>();
         for (EventInstance instance : inGrid) {
-            daysWithEvents.add(TimeUtil.startOfDayUtc(instance.occurrenceStartUtcMillis, instance.timezoneId));
+            long dayKey = TimeUtil.startOfDayUtc(instance.occurrenceStartUtcMillis, instance.timezoneId);
+            boolean[] markerFlags = dayMarkers.get(dayKey);
+            if (markerFlags == null) {
+                markerFlags = new boolean[4];
+                dayMarkers.put(dayKey, markerFlags);
+            }
+            markerFlags[markerIndex(instance)] = true;
         }
 
         List<MonthGridAdapter.Cell> cells = new ArrayList<MonthGridAdapter.Cell>();
@@ -161,18 +184,57 @@ public class MonthFragment extends Fragment implements DayAdapter.Listener {
             cell.dayStartUtcMillis = cursor.getTimeInMillis();
             cell.dayNumber = cursor.get(Calendar.DAY_OF_MONTH);
             cell.inCurrentMonth = cursor.get(Calendar.MONTH) == currentMonth;
-            cell.hasEvents = daysWithEvents.contains(cell.dayStartUtcMillis);
-            cell.selected = cell.dayStartUtcMillis == selectedUtc;
+            boolean[] markerFlags = dayMarkers.get(cell.dayStartUtcMillis);
+            if (markerFlags != null) {
+                if (markerFlags[0]) {
+                    cell.markerDrawableResIds.add(R.drawable.dot_red);
+                }
+                if (markerFlags[1]) {
+                    cell.markerDrawableResIds.add(R.drawable.dot_green);
+                }
+                if (markerFlags[2]) {
+                    cell.markerDrawableResIds.add(R.drawable.dot_black);
+                }
+                if (markerFlags[3]) {
+                    cell.markerDrawableResIds.add(R.drawable.dot_blue);
+                }
+            }
+            cell.selected = false;
             cells.add(cell);
             cursor.add(Calendar.DAY_OF_MONTH, 1);
         }
-
-        MonthBuildResult result = new MonthBuildResult();
-        result.cells = cells;
-        return result;
+        return cells;
     }
 
-    private static class MonthBuildResult {
-        List<MonthGridAdapter.Cell> cells;
+    private int markerIndex(EventInstance instance) {
+        if (instance.type == EventType.BIRTHDAY) {
+            return 0;
+        }
+        if (instance.markerCategory == EventMarkerCategory.GREEN) {
+            return 1;
+        }
+        if (instance.type == EventType.RECURRING) {
+            return 2;
+        }
+        return 3;
+    }
+
+    private long monthForPage(int position) {
+        int offset = position - CENTER_PAGE;
+        Calendar cal = Calendar.getInstance(TimeZone.getDefault(), Locale.US);
+        cal.setTimeInMillis(baseMonthStartUtcMillis);
+        cal.add(Calendar.MONTH, offset);
+        return monthStartUtc(cal.getTimeInMillis());
+    }
+
+    private long monthStartUtc(long utcMillis) {
+        Calendar cal = Calendar.getInstance(TimeZone.getDefault(), Locale.US);
+        cal.setTimeInMillis(utcMillis);
+        cal.set(Calendar.DAY_OF_MONTH, 1);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
     }
 }

@@ -22,7 +22,7 @@ public final class RangeUtil {
     public static DateRange weekRange(long anchorUtcMillis, String timezoneId) {
         Calendar cal = calendar(anchorUtcMillis, timezoneId);
         zeroTime(cal);
-        cal.setFirstDayOfWeek(Calendar.SUNDAY);
+        cal.setFirstDayOfWeek(Calendar.MONDAY);
         int delta = cal.get(Calendar.DAY_OF_WEEK) - cal.getFirstDayOfWeek();
         if (delta < 0) {
             delta += 7;
