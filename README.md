@@ -29,6 +29,16 @@ Use your font file at:
 
 `app/src/main/assets/fonts/OpenDyslexic-Regular.ttf`
 
+## Font attribution (OpenDyslexic)
+
+OpenDyslexic usage information provided by the font author:
+
+- OpenDyslexic can be downloaded and used for free (no mandatory fees).
+- Donations are optional and appreciated.
+- Donations can be made when downloading from Itch.io.
+- Support is also available via Patreon.
+- Alternative donation/contact: `support@abbiecod.es`.
+
 Before publishing, verify the OpenDyslexic license terms and required attribution for your specific font file.
 
 ## Build notes
