@@ -29,7 +29,20 @@ Use your font file at:
 
 `app/src/main/assets/fonts/OpenDyslexic-Regular.ttf`
 
+Before publishing, verify the OpenDyslexic license terms and required attribution for your specific font file.
+
 ## Build notes
 
 - Requires Android SDK configured locally (`ANDROID_SDK_ROOT` or `local.properties`)
 - Release build is signed with the debug keystore config and uses R8 minification
+
+## License
+
+Licensed under the Apache License, Version 2.0.
+
+- Full text: `LICENSE`
+- Notices: `NOTICE`
+
+## Copyright
+
+Copyright 2026 dbur.
