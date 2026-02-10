@@ -8,9 +8,10 @@ Acknowledgement:
 Development included assistance from OpenAI Codex 5.3.
 
 Font attribution (OpenDyslexic):
-OpenDyslexic can be used for free with optional donations.
-Donation options include Itch.io download donations and Patreon support.
-Alternative donation/contact: support@abbiecod.es.
+OpenDyslexic is licensed under the SIL Open Font License, Version 1.1.
+See app/src/main/assets/fonts/OFL.txt for the license text.
+Sources and updates: https://opendyslexic.org and
+https://forge.hackers.town/antijingoist/opendyslexic
 
 Third-party components may be licensed separately.
 In particular, bundled fonts and their attribution requirements must be
