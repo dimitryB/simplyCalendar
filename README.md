@@ -1,14 +1,16 @@
 # Simply Calendar (Offline Android)
 
-Android calendar app scaffold for `minSdk 14` / `targetSdk 35`.
+Android calendar app for `minSdk 14` / `targetSdk 35`.  
+Super simple and lightweight, small footprint, and offline-only.
+OpenDyslexic font.
 
 ## Compliance highlights
 
-- Offline-only architecture (no network permissions, no networking dependencies)
+- Offline-only architecture (no network permissions, no networking dependencies, no cloud backup)
 - Internal SQLite storage only
 - CSV export written to internal cache and shared via `FileProvider`
-- Dark theme forced via AppCompat night mode
-- OpenDyslexic font hook is enabled globally
+- Dark theme
+- OpenDyslexic font is enabled globally
 
 ## Project documentation
 
@@ -25,21 +27,18 @@ Android calendar app scaffold for `minSdk 14` / `targetSdk 35`.
 
 ## Font setup
 
-Use your font file at:
+Default font file is configured at:
 
 `app/src/main/assets/fonts/OpenDyslexic-Regular.ttf`
 
 ## Font attribution (OpenDyslexic)
 
-OpenDyslexic usage information provided by the font author:
+OpenDyslexic is licensed under the SIL Open Font License, Version 1.1.
+See `app/src/main/assets/fonts/OFL.txt` for the license text.
 
-- OpenDyslexic can be downloaded and used for free (no mandatory fees).
-- Donations are optional and appreciated.
-- Donations can be made when downloading from Itch.io.
-- Support is also available via Patreon.
-- Alternative donation/contact: `support@abbiecod.es`.
-
-Before publishing, verify the OpenDyslexic license terms and required attribution for your specific font file.
+Sources and updates:
+- https://opendyslexic.org
+- https://forge.hackers.town/antijingoist/opendyslexic
 
 ## Build notes
 
@@ -59,4 +58,4 @@ Copyright 2026 dbur.
 
 ## Acknowledgements
 
-This project was developed with assistance from OpenAI Codex 5.3.
+This project was developed with assistance from OpenAI Codex 5.3, yey.
