@@ -21,7 +21,7 @@
     <application
         android:name=".OfflineCalendarApp"
         android:allowBackup="false"
-        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:icon="@drawable/ic_launcher"
         android:label="Simply Calendar"
         android:supportsRtl="true"
         android:theme="@style/Theme.OfflineCalendar.Dark"
