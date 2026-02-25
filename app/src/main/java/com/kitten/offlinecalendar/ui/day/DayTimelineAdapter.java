@@ -118,7 +118,7 @@ public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.
         }
 
         if (lines.length() == 0) {
-            return "No events";
+            return "";
         }
         return lines.toString();
     }

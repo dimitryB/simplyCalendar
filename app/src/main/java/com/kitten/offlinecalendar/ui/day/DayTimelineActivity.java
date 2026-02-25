@@ -48,6 +48,7 @@ public class DayTimelineActivity extends BaseActivity {
     private static final int REQUEST_ADD_EVENT = 2001;
     private static final int WINDOW_DAYS_BEFORE = 30;
     private static final int WINDOW_DAYS_AFTER = 30;
+    private static final int DEFAULT_OPEN_HOUR = 9;
 
     private TextView txtTimelineDate;
     private RecyclerView timelineRecycler;
@@ -89,7 +90,7 @@ public class DayTimelineActivity extends BaseActivity {
         setupScrollTracking();
 
         reloadWindow(selectedDayStartUtcMillis);
-        scrollToDay(selectedDayStartUtcMillis, false);
+        scrollToDayWithHour(selectedDayStartUtcMillis, DEFAULT_OPEN_HOUR, false);
         updateSelectedDateLabel();
     }
 
@@ -220,7 +221,23 @@ public class DayTimelineActivity extends BaseActivity {
         if (position == null) {
             return;
         }
+        scrollToPosition(position, smooth);
+    }
 
+    private void scrollToDayWithHour(long dayStartUtcMillis, int hourOfDay, boolean smooth) {
+        Integer dayPosition = dayFirstPosition.get(dayStartUtcMillis);
+        if (dayPosition == null) {
+            return;
+        }
+        int targetHour = Math.max(0, Math.min(23, hourOfDay));
+        int position = dayPosition + targetHour;
+        if (position >= slots.size()) {
+            position = slots.size() - 1;
+        }
+        scrollToPosition(position, smooth);
+    }
+
+    private void scrollToPosition(int position, boolean smooth) {
         programmaticScroll = true;
         if (smooth) {
             timelineRecycler.smoothScrollToPosition(position);
