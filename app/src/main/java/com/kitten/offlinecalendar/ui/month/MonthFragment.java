@@ -28,6 +28,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
@@ -137,16 +139,41 @@ public class MonthFragment extends Fragment {
             monthLabel.setText(TimeUtil.formatMonthLabel(monthStart, null));
 
             GridView monthGrid = pageView.findViewById(R.id.monthGrid);
+            final TextView selectedDayEventsLabel = pageView.findViewById(R.id.txtSelectedDayEventsLabel);
+            RecyclerView selectedDayEventsRecycler = pageView.findViewById(R.id.selectedDayEventsRecycler);
+            selectedDayEventsRecycler.setLayoutManager(new LinearLayoutManager(requireContext()));
+
             final MonthGridAdapter adapter = new MonthGridAdapter(requireContext());
-            adapter.setCells(buildMonthCells(monthStart));
+            final MonthDayEventsAdapter eventsAdapter = new MonthDayEventsAdapter(
+                    new MonthDayEventsAdapter.Listener() {
+                        @Override
+                        public void onEventClicked(EventInstance instance) {
+                            if (listener != null) {
+                                long dayStartUtc = TimeUtil.startOfDayUtc(
+                                        instance.occurrenceStartUtcMillis, instance.timezoneId
+                                );
+                                listener.onOpenDayRequested(dayStartUtc);
+                            }
+                        }
+                    }
+            );
+            selectedDayEventsRecycler.setAdapter(eventsAdapter);
+
+            final List<MonthGridAdapter.Cell> cells = buildMonthCells(monthStart);
+            adapter.setCells(cells);
             monthGrid.setAdapter(adapter);
+
+            final long[] selectedDayStart = new long[]{resolveInitialSelectedDay(cells)};
+            applySelectedDay(cells, adapter, selectedDayStart[0]);
+            bindSelectedDayEvents(selectedDayStart[0], selectedDayEventsLabel, eventsAdapter);
+
             monthGrid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
                 @Override
                 public void onItemClick(AdapterView<?> parent, View view, int pagePosition, long id) {
                     MonthGridAdapter.Cell cell = adapter.getItem(pagePosition);
-                    if (listener != null) {
-                        listener.onOpenDayRequested(cell.dayStartUtcMillis);
-                    }
+                    selectedDayStart[0] = cell.dayStartUtcMillis;
+                    applySelectedDay(cells, adapter, selectedDayStart[0]);
+                    bindSelectedDayEvents(selectedDayStart[0], selectedDayEventsLabel, eventsAdapter);
                 }
             });
 
@@ -158,6 +185,39 @@ public class MonthFragment extends Fragment {
         public void destroyItem(@NonNull ViewGroup container, int position, @NonNull Object object) {
             container.removeView((View) object);
         }
+    }
+
+    private long resolveInitialSelectedDay(List<MonthGridAdapter.Cell> cells) {
+        long fallback = cells.isEmpty() ? TimeUtil.startOfDayUtc(TimeUtil.nowUtcMillis(), null)
+                : cells.get(0).dayStartUtcMillis;
+        for (MonthGridAdapter.Cell cell : cells) {
+            if (cell.today && cell.inCurrentMonth) {
+                return cell.dayStartUtcMillis;
+            }
+        }
+        for (MonthGridAdapter.Cell cell : cells) {
+            if (cell.inCurrentMonth) {
+                return cell.dayStartUtcMillis;
+            }
+        }
+        return fallback;
+    }
+
+    private void applySelectedDay(List<MonthGridAdapter.Cell> cells,
+                                  MonthGridAdapter adapter,
+                                  long selectedDayStartUtcMillis) {
+        for (MonthGridAdapter.Cell cell : cells) {
+            cell.selected = cell.dayStartUtcMillis == selectedDayStartUtcMillis;
+        }
+        adapter.notifyDataSetChanged();
+    }
+
+    private void bindSelectedDayEvents(long dayStartUtcMillis,
+                                       TextView label,
+                                       MonthDayEventsAdapter eventsAdapter) {
+        label.setText(TimeUtil.formatDayLabel(dayStartUtcMillis, null));
+        List<EventInstance> events = getEventsForRangeUseCase.execute(RangeUtil.dayRange(dayStartUtcMillis, null));
+        eventsAdapter.setItems(events);
     }
 
     private List<MonthGridAdapter.Cell> buildMonthCells(long monthStartUtc) {
