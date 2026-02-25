@@ -32,6 +32,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.category.CategoryManagementActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.day.DayTimelineActivity"
             android:exported="false" />
 

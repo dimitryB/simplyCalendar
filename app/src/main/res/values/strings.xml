@@ -52,4 +52,15 @@
     <string name="end_date">End Date</string>
     <string name="end_time">End Time</string>
     <string name="green_category">Green category</string>
+    <string name="categories">Categories</string>
+    <string name="category_name">Category Name</string>
+    <string name="category_name_hint">Enter category name</string>
+    <string name="category_color">Category Color</string>
+    <string name="add_category">Add Category</string>
+    <string name="rename">Rename</string>
+    <string name="default_category_protected">Default category cannot be deleted</string>
+    <string name="reserved_red_error">Red is reserved for birthdays</string>
+    <string name="confirm_delete_category">Delete this category?</string>
+    <string name="save_name">Save Name</string>
+    <string name="add_failed">Could not add category</string>
 </resources>
