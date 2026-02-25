@@ -30,6 +30,7 @@ import com.kitten.offlinecalendar.data.repository.EventRepository;
 import com.kitten.offlinecalendar.data.repository.EventRepositoryImpl;
 import com.kitten.offlinecalendar.domain.usecase.AddCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.AddEventUseCase;
+import com.kitten.offlinecalendar.domain.usecase.CleanupPastEventsUseCase;
 import com.kitten.offlinecalendar.domain.usecase.DeleteCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.DeleteEventUseCase;
 import com.kitten.offlinecalendar.domain.usecase.ExportFutureEventsCsvUseCase;
@@ -58,6 +59,7 @@ public class OfflineCalendarApp extends Application {
     private RenameCategoryUseCase renameCategoryUseCase;
     private DeleteCategoryUseCase deleteCategoryUseCase;
     private UpdateCategoryColorUseCase updateCategoryColorUseCase;
+    private CleanupPastEventsUseCase cleanupPastEventsUseCase;
 
     @Override
     public void onCreate() {
@@ -71,7 +73,8 @@ public class OfflineCalendarApp extends Application {
         EventDao eventDao = new EventDao(dbHelper, eventMapper);
 
         categoryRepository = new CategoryRepositoryImpl(categoryDao);
-        eventRepository = new EventRepositoryImpl(eventDao, new RecurrenceEngine(), recurrenceSerializer);
+        RecurrenceEngine recurrenceEngine = new RecurrenceEngine();
+        eventRepository = new EventRepositoryImpl(eventDao, recurrenceEngine, recurrenceSerializer);
         getEventsForRangeUseCase = new GetEventsForRangeUseCase(eventRepository);
         addEventUseCase = new AddEventUseCase(eventRepository);
         updateEventUseCase = new UpdateEventUseCase(eventRepository);
@@ -83,6 +86,7 @@ public class OfflineCalendarApp extends Application {
         renameCategoryUseCase = new RenameCategoryUseCase(categoryRepository);
         deleteCategoryUseCase = new DeleteCategoryUseCase(categoryRepository);
         updateCategoryColorUseCase = new UpdateCategoryColorUseCase(categoryRepository);
+        cleanupPastEventsUseCase = new CleanupPastEventsUseCase(eventRepository, recurrenceEngine);
 
         ManifestGuards.assertNoNetworkPermissions(this);
     }
@@ -137,5 +141,9 @@ public class OfflineCalendarApp extends Application {
 
     public UpdateCategoryColorUseCase getUpdateCategoryColorUseCase() {
         return updateCategoryColorUseCase;
+    }
+
+    public CleanupPastEventsUseCase getCleanupPastEventsUseCase() {
+        return cleanupPastEventsUseCase;
     }
 }
