@@ -44,6 +44,7 @@ public class WeekAdapter extends RecyclerView.Adapter<WeekAdapter.Holder> {
 
     private final List<DayBucket> buckets = new ArrayList<DayBucket>();
     private final Listener listener;
+    private final long todayStartUtcMillis = TimeUtil.startOfDayUtc(TimeUtil.nowUtcMillis(), null);
 
     public WeekAdapter(Listener listener) {
         this.listener = listener;
@@ -69,6 +70,9 @@ public class WeekAdapter extends RecyclerView.Adapter<WeekAdapter.Holder> {
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         final DayBucket bucket = buckets.get(position);
         holder.dayHeader.setText(TimeUtil.formatDayLabel(bucket.dayStartUtcMillis, null));
+        holder.itemView.setBackgroundResource(
+                bucket.dayStartUtcMillis == todayStartUtcMillis ? R.drawable.bg_today : R.drawable.bg_surface
+        );
         holder.itemView.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

@@ -35,6 +35,7 @@ public class MonthGridAdapter extends BaseAdapter {
         public int dayNumber;
         public boolean inCurrentMonth;
         public boolean selected;
+        public boolean today;
         public List<Integer> markerDrawableResIds = new ArrayList<Integer>();
     }
 
@@ -85,7 +86,13 @@ public class MonthGridAdapter extends BaseAdapter {
 
         dayNumber.setText(String.valueOf(cell.dayNumber));
         dayNumber.setAlpha(cell.inCurrentMonth ? 1f : 0.4f);
-        view.setBackgroundResource(cell.selected ? R.drawable.bg_selected : R.drawable.bg_surface);
+        if (cell.selected) {
+            view.setBackgroundResource(R.drawable.bg_selected);
+        } else if (cell.today) {
+            view.setBackgroundResource(R.drawable.bg_today);
+        } else {
+            view.setBackgroundResource(R.drawable.bg_surface);
+        }
 
         View[] dots = new View[]{dot1, dot2, dot3, dot4};
         for (int i = 0; i < dots.length; i++) {

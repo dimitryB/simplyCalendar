@@ -161,6 +161,7 @@ public class MonthFragment extends Fragment {
     }
 
     private List<MonthGridAdapter.Cell> buildMonthCells(long monthStartUtc) {
+        long todayStartUtcMillis = TimeUtil.startOfDayUtc(TimeUtil.nowUtcMillis(), null);
         Calendar monthCal = Calendar.getInstance(TimeZone.getDefault(), Locale.US);
         monthCal.setTimeInMillis(monthStartUtc);
         monthCal.set(Calendar.DAY_OF_MONTH, 1);
@@ -200,6 +201,7 @@ public class MonthFragment extends Fragment {
             cell.dayStartUtcMillis = cursor.getTimeInMillis();
             cell.dayNumber = cursor.get(Calendar.DAY_OF_MONTH);
             cell.inCurrentMonth = cursor.get(Calendar.MONTH) == currentMonth;
+            cell.today = cell.dayStartUtcMillis == todayStartUtcMillis;
             boolean[] markerFlags = dayMarkers.get(cell.dayStartUtcMillis);
             if (markerFlags != null) {
                 if (markerFlags[0]) {
