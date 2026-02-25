@@ -27,6 +27,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class EventDao {
+    private static final String EVENTS_WITH_CATEGORY_TABLE =
+            CalendarDbHelper.TABLE_EVENTS + " e LEFT JOIN " + CalendarDbHelper.TABLE_CATEGORIES
+                    + " c ON e.category_id = c.id";
+    private static final String[] EVENTS_WITH_CATEGORY_COLUMNS =
+            new String[]{"e.*", "c.name AS category_name", "c.color_hex AS category_color_hex"};
+
     private final CalendarDbHelper dbHelper;
     private final EventMapper eventMapper;
 
@@ -54,7 +60,8 @@ public class EventDao {
 
     public Event getById(long eventId) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, "id=?", new String[]{String.valueOf(eventId)}, null, null, null);
+        Cursor cursor = db.query(EVENTS_WITH_CATEGORY_TABLE, EVENTS_WITH_CATEGORY_COLUMNS, "e.id=?",
+                new String[]{String.valueOf(eventId)}, null, null, null);
         try {
             if (cursor.moveToFirst()) {
                 return eventMapper.fromCursor(cursor);
@@ -67,7 +74,8 @@ public class EventDao {
 
     public List<Event> getAll() {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, null, null, null, null, "start_utc_millis ASC");
+        Cursor cursor = db.query(EVENTS_WITH_CATEGORY_TABLE, EVENTS_WITH_CATEGORY_COLUMNS, null,
+                null, null, null, "e.start_utc_millis ASC");
         try {
             List<Event> items = new ArrayList<Event>();
             while (cursor.moveToNext()) {
@@ -81,16 +89,17 @@ public class EventDao {
 
     public List<Event> querySinglesOverlapping(long rangeStartUtc, long rangeEndUtc) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        String selection = "type=? AND start_utc_millis<=? AND "
-                + "((end_utc_millis IS NULL AND start_utc_millis>=?) OR "
-                + "(end_utc_millis IS NOT NULL AND end_utc_millis>=?))";
+        String selection = "e.type=? AND e.start_utc_millis<=? AND "
+                + "((e.end_utc_millis IS NULL AND e.start_utc_millis>=?) OR "
+                + "(e.end_utc_millis IS NOT NULL AND e.end_utc_millis>=?))";
         String[] args = new String[]{
                 "SINGLE",
                 String.valueOf(rangeEndUtc),
                 String.valueOf(rangeStartUtc),
                 String.valueOf(rangeStartUtc)
         };
-        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, selection, args, null, null, "start_utc_millis ASC");
+        Cursor cursor = db.query(EVENTS_WITH_CATEGORY_TABLE, EVENTS_WITH_CATEGORY_COLUMNS,
+                selection, args, null, null, "e.start_utc_millis ASC");
         try {
             List<Event> items = new ArrayList<Event>();
             while (cursor.moveToNext()) {
@@ -104,9 +113,11 @@ public class EventDao {
 
     public List<Event> querySeriesPossiblyInRange(long rangeStartUtc, long rangeEndUtc) {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
-        String selection = "type!=? AND start_utc_millis<=? AND (recurrence_until_utc_millis IS NULL OR recurrence_until_utc_millis>=?)";
+        String selection = "e.type!=? AND e.start_utc_millis<=? "
+                + "AND (e.recurrence_until_utc_millis IS NULL OR e.recurrence_until_utc_millis>=?)";
         String[] args = new String[]{"SINGLE", String.valueOf(rangeEndUtc), String.valueOf(rangeStartUtc)};
-        Cursor cursor = db.query(CalendarDbHelper.TABLE_EVENTS, null, selection, args, null, null, "start_utc_millis ASC");
+        Cursor cursor = db.query(EVENTS_WITH_CATEGORY_TABLE, EVENTS_WITH_CATEGORY_COLUMNS,
+                selection, args, null, null, "e.start_utc_millis ASC");
         try {
             List<Event> items = new ArrayList<Event>();
             while (cursor.moveToNext()) {
@@ -147,6 +158,11 @@ public class EventDao {
             values.put("recurrence_count", event.recurrenceCount);
         }
         values.put("marker_category", event.markerCategory == null ? "DEFAULT" : event.markerCategory.name());
+        if (event.categoryId == null) {
+            values.putNull("category_id");
+        } else {
+            values.put("category_id", event.categoryId);
+        }
 
         if (!updating) {
             values.put("created_utc_millis", event.createdUtcMillis);

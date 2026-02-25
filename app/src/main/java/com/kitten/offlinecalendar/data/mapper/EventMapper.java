@@ -58,6 +58,24 @@ public class EventMapper {
         event.markerCategory = EventMarkerCategory.fromDbValue(
                 cursor.getString(cursor.getColumnIndexOrThrow("marker_category"))
         );
+        int categoryIdIdx = cursor.getColumnIndex("category_id");
+        if (categoryIdIdx >= 0 && !cursor.isNull(categoryIdIdx)) {
+            event.categoryId = cursor.getLong(categoryIdIdx);
+        } else {
+            event.categoryId = null;
+        }
+        int categoryNameIdx = cursor.getColumnIndex("category_name");
+        if (categoryNameIdx >= 0 && !cursor.isNull(categoryNameIdx)) {
+            event.categoryName = cursor.getString(categoryNameIdx);
+        } else {
+            event.categoryName = null;
+        }
+        int categoryColorIdx = cursor.getColumnIndex("category_color_hex");
+        if (categoryColorIdx >= 0 && !cursor.isNull(categoryColorIdx)) {
+            event.categoryColorHex = cursor.getString(categoryColorIdx);
+        } else {
+            event.categoryColorHex = null;
+        }
 
         event.createdUtcMillis = cursor.getLong(cursor.getColumnIndexOrThrow("created_utc_millis"));
         event.updatedUtcMillis = cursor.getLong(cursor.getColumnIndexOrThrow("updated_utc_millis"));

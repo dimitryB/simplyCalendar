@@ -236,6 +236,8 @@ public class RecurrenceEngine {
         instance.notes = series.notes;
         instance.allDay = series.allDay;
         instance.markerCategory = series.markerCategory;
+        instance.categoryId = series.categoryId;
+        instance.categoryColorHex = series.categoryColorHex;
         instance.occurrenceStartUtcMillis = occurrenceStart;
         instance.occurrenceEndUtcMillis = duration > 0 ? occurrenceStart + duration : null;
         instance.timezoneId = series.timezoneId;
