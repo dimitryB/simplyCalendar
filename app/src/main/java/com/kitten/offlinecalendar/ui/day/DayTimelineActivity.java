@@ -42,10 +42,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
-public class DayTimelineActivity extends BaseActivity {
+public class DayTimelineActivity extends BaseActivity implements DayTimelineAdapter.Listener {
     public static final String EXTRA_SELECTED_DAY_UTC = "extra_selected_day_utc";
 
     private static final int REQUEST_ADD_EVENT = 2001;
+    private static final int REQUEST_EDIT_EVENT = 2002;
     private static final int WINDOW_DAYS_BEFORE = 30;
     private static final int WINDOW_DAYS_AFTER = 30;
     private static final int DEFAULT_OPEN_HOUR = 9;
@@ -83,7 +84,7 @@ public class DayTimelineActivity extends BaseActivity {
         layoutManager = new LinearLayoutManager(this);
         timelineRecycler.setLayoutManager(layoutManager);
 
-        timelineAdapter = new DayTimelineAdapter();
+        timelineAdapter = new DayTimelineAdapter(this);
         timelineRecycler.setAdapter(timelineAdapter);
 
         setupButtons();
@@ -282,9 +283,16 @@ public class DayTimelineActivity extends BaseActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_ADD_EVENT) {
+        if (requestCode == REQUEST_ADD_EVENT || requestCode == REQUEST_EDIT_EVENT) {
             reloadWindow(selectedDayStartUtcMillis);
             scrollToDay(selectedDayStartUtcMillis, false);
         }
+    }
+
+    @Override
+    public void onEventClicked(long eventId) {
+        Intent intent = new Intent(this, EventEditActivity.class);
+        intent.putExtra(EventEditActivity.EXTRA_EVENT_ID, eventId);
+        startActivityForResult(intent, REQUEST_EDIT_EVENT);
     }
 }

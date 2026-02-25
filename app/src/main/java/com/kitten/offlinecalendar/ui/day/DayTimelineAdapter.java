@@ -16,12 +16,15 @@
 
 package com.kitten.offlinecalendar.ui.day;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.kitten.offlinecalendar.R;
@@ -37,6 +40,10 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.Holder> {
+    public interface Listener {
+        void onEventClicked(long eventId);
+    }
+
     public static class HourSlot {
         public long startUtcMillis;
         public long endUtcMillis;
@@ -46,9 +53,14 @@ public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.
 
     private final List<HourSlot> slots = new ArrayList<HourSlot>();
     private final List<EventInstance> events = new ArrayList<EventInstance>();
+    private final Listener listener;
 
     private final SimpleDateFormat hourFormat = new SimpleDateFormat("HH:00", Locale.US);
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("dd MMM yyyy", Locale.US);
+
+    public DayTimelineAdapter(Listener listener) {
+        this.listener = listener;
+    }
 
     public void setData(List<HourSlot> newSlots, List<EventInstance> newEvents) {
         slots.clear();
@@ -91,7 +103,7 @@ public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.
             holder.dayHeader.setVisibility(View.GONE);
         }
 
-        holder.hourEvents.setText(buildSlotEventText(slot));
+        bindSlotEvents(holder.hourEventsContainer, slot);
     }
 
     @Override
@@ -99,35 +111,47 @@ public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.
         return slots.size();
     }
 
-    private String buildSlotEventText(HourSlot slot) {
-        StringBuilder lines = new StringBuilder();
+    private void bindSlotEvents(LinearLayout container, HourSlot slot) {
+        container.removeAllViews();
+        Context context = container.getContext();
+        List<EventInstance> slotEvents = collectSlotEvents(slot);
+        for (EventInstance event : slotEvents) {
+            TextView line = new TextView(context);
+            String prefix = event.allDay
+                    ? "All-day"
+                    : TimeUtil.formatTimeOrAllDay(event.occurrenceStartUtcMillis, false, event.timezoneId);
+            line.setText(prefix + " • " + event.title);
+            line.setTextSize(15f);
+            line.setTextColor(ContextCompat.getColor(context, R.color.text_secondary));
+            line.setPadding(0, 0, 0, 6);
+            line.setTypeface(TypefaceUtil.getTypeface(context));
+            line.setClickable(true);
+            line.setFocusable(true);
+            line.setBackgroundResource(android.R.drawable.list_selector_background);
+            line.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (listener != null) {
+                        listener.onEventClicked(event.eventId);
+                    }
+                }
+            });
+            container.addView(line);
+        }
+    }
+
+    private List<EventInstance> collectSlotEvents(HourSlot slot) {
+        List<EventInstance> slotEvents = new ArrayList<EventInstance>();
         for (EventInstance event : events) {
             if (!overlapsSlot(event, slot)) {
                 continue;
             }
-
-            if (event.allDay) {
-                if (slot.hourOfDay == 0) {
-                    appendLine(lines, "All-day • " + event.title);
-                }
+            if (event.allDay && slot.hourOfDay != 0) {
                 continue;
             }
-
-            String prefix = TimeUtil.formatTimeOrAllDay(event.occurrenceStartUtcMillis, false, event.timezoneId);
-            appendLine(lines, prefix + " • " + event.title);
+            slotEvents.add(event);
         }
-
-        if (lines.length() == 0) {
-            return "";
-        }
-        return lines.toString();
-    }
-
-    private void appendLine(StringBuilder lines, String line) {
-        if (lines.length() > 0) {
-            lines.append("\n");
-        }
-        lines.append(line);
+        return slotEvents;
     }
 
     private boolean overlapsSlot(EventInstance event, HourSlot slot) {
@@ -146,13 +170,13 @@ public class DayTimelineAdapter extends RecyclerView.Adapter<DayTimelineAdapter.
     static class Holder extends RecyclerView.ViewHolder {
         final TextView dayHeader;
         final TextView hourLabel;
-        final TextView hourEvents;
+        final LinearLayout hourEventsContainer;
 
         Holder(@NonNull View itemView) {
             super(itemView);
             dayHeader = itemView.findViewById(R.id.txtHourDayHeader);
             hourLabel = itemView.findViewById(R.id.txtHourLabel);
-            hourEvents = itemView.findViewById(R.id.txtHourEvents);
+            hourEventsContainer = itemView.findViewById(R.id.hourEventsContainer);
         }
     }
 }
