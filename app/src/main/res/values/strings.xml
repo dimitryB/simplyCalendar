@@ -67,4 +67,6 @@
     <string name="menu_cleanup">Cleanup</string>
     <string name="confirm_cleanup">Remove all past events except birthdays?</string>
     <string name="cleanup_done">Cleanup complete. Removed %1$d events.</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
 </resources>
