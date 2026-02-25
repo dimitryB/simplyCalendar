@@ -21,17 +21,21 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.RadioGroup;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 
 import com.kitten.offlinecalendar.OfflineCalendarApp;
 import com.kitten.offlinecalendar.R;
+import com.kitten.offlinecalendar.ui.category.CategoryManagementActivity;
 import com.kitten.offlinecalendar.ui.day.DayTimelineActivity;
 import com.kitten.offlinecalendar.ui.edit.EventEditActivity;
 import com.kitten.offlinecalendar.ui.export.ExportDialogFragment;
@@ -101,7 +105,6 @@ public class MainActivity extends BaseActivity implements MonthFragment.Listener
         Button btnPrev = findViewById(R.id.btnPrev);
         Button btnNext = findViewById(R.id.btnNext);
         Button btnAdd = findViewById(R.id.btnAddEvent);
-        Button btnExport = findViewById(R.id.btnExport);
 
         btnToday.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -148,12 +151,6 @@ public class MainActivity extends BaseActivity implements MonthFragment.Listener
             }
         });
 
-        btnExport.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                new ExportDialogFragment().show(getSupportFragmentManager(), "export");
-            }
-        });
     }
 
     private void switchMode(Mode newMode) {
@@ -222,6 +219,46 @@ public class MainActivity extends BaseActivity implements MonthFragment.Listener
         } catch (Exception e) {
             Toast.makeText(this, "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int itemId = item.getItemId();
+        if (itemId == R.id.action_export) {
+            new ExportDialogFragment().show(getSupportFragmentManager(), "export");
+            return true;
+        }
+        if (itemId == R.id.action_cleanup) {
+            confirmCleanup();
+            return true;
+        }
+        if (itemId == R.id.action_categories) {
+            startActivity(new Intent(this, CategoryManagementActivity.class));
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void confirmCleanup() {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.confirm_cleanup)
+                .setPositiveButton(R.string.menu_cleanup, (dialog, which) -> {
+                    int deleted = app.getCleanupPastEventsUseCase().execute();
+                    Toast.makeText(
+                            MainActivity.this,
+                            getString(R.string.cleanup_done, deleted),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    replaceCurrentFragment();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     @Override
