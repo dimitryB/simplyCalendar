@@ -23,7 +23,7 @@
     <string name="today">Today</string>
     <string name="previous">Prev</string>
     <string name="next">Next</string>
-    <string name="add_event">Add Event</string>
+    <string name="add_event">Add</string>
     <string name="export_csv">Export CSV</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
@@ -52,4 +52,21 @@
     <string name="end_date">End Date</string>
     <string name="end_time">End Time</string>
     <string name="green_category">Green category</string>
+    <string name="categories">Categories</string>
+    <string name="category_name">Category Name</string>
+    <string name="category_name_hint">Enter category name</string>
+    <string name="category_color">Category Color</string>
+    <string name="add_category">Add Category</string>
+    <string name="rename">Rename</string>
+    <string name="default_category_protected">Default category cannot be deleted</string>
+    <string name="reserved_red_error">Red is reserved for birthdays</string>
+    <string name="confirm_delete_category">Delete this category?</string>
+    <string name="save_name">Save Name</string>
+    <string name="add_failed">Could not add category</string>
+    <string name="menu_export">Export</string>
+    <string name="menu_cleanup">Cleanup</string>
+    <string name="confirm_cleanup">Remove all past events except birthdays?</string>
+    <string name="cleanup_done">Cleanup complete. Removed %1$d events.</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
 </resources>

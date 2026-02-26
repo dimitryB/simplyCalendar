@@ -21,7 +21,7 @@
     <application
         android:name=".OfflineCalendarApp"
         android:allowBackup="false"
-        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:icon="@drawable/ic_launcher"
         android:label="Simply Calendar"
         android:supportsRtl="true"
         android:theme="@style/Theme.OfflineCalendar.Dark"
@@ -29,6 +29,10 @@
 
         <activity
             android:name=".ui.edit.EventEditActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.category.CategoryManagementActivity"
             android:exported="false" />
 
         <activity

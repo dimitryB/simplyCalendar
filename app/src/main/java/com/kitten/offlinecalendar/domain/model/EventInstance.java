@@ -24,6 +24,8 @@ public class EventInstance {
     public String notes;
     public boolean allDay;
     public EventMarkerCategory markerCategory = EventMarkerCategory.DEFAULT;
+    public Long categoryId;
+    public String categoryColorHex;
     public long occurrenceStartUtcMillis;
     public Long occurrenceEndUtcMillis;
     public String timezoneId;

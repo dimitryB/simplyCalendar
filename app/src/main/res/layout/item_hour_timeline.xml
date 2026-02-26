@@ -40,12 +40,11 @@
         android:textStyle="bold"
         android:textSize="16sp" />
 
-    <TextView
-        android:id="@+id/txtHourEvents"
+    <LinearLayout
+        android:id="@+id/hourEventsContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/text_secondary"
-        android:paddingTop="4dp"
-        android:textSize="15sp" />
+        android:orientation="vertical"
+        android:paddingTop="4dp" />
 
 </LinearLayout>

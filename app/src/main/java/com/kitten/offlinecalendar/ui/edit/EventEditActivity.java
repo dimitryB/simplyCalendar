@@ -32,6 +32,7 @@ import android.widget.Toast;
 
 import com.kitten.offlinecalendar.OfflineCalendarApp;
 import com.kitten.offlinecalendar.R;
+import com.kitten.offlinecalendar.domain.model.Category;
 import com.kitten.offlinecalendar.domain.model.Event;
 import com.kitten.offlinecalendar.domain.model.EventMarkerCategory;
 import com.kitten.offlinecalendar.domain.model.EventType;
@@ -43,6 +44,7 @@ import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -51,9 +53,9 @@ public class EventEditActivity extends BaseActivity {
 
     private EditText editTitle;
     private EditText editNotes;
+    private Spinner spinnerCategory;
     private Spinner spinnerType;
     private CheckBox checkAllDay;
-    private CheckBox checkGreenCategory;
     private TextView txtTimezoneLabel;
     private Spinner spinnerTimezone;
     private TextView txtStartSection;
@@ -71,6 +73,7 @@ public class EventEditActivity extends BaseActivity {
     private Event loadedEvent;
     private Calendar startCal;
     private Calendar endCal;
+    private List<CategoryOption> categoryOptions;
 
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("dd MMM yyyy", Locale.US);
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.US);
@@ -87,10 +90,11 @@ public class EventEditActivity extends BaseActivity {
         bindViews();
         setupTypeSpinner();
         setupTimezoneSpinner();
+        setupCategorySpinner();
 
         startCal = Calendar.getInstance();
         endCal = Calendar.getInstance();
-        endCal.add(Calendar.HOUR_OF_DAY, 1);
+        endCal.add(Calendar.MINUTE, 30);
 
         wireListeners();
 
@@ -103,8 +107,11 @@ public class EventEditActivity extends BaseActivity {
             btnDelete.setVisibility(View.GONE);
             spinnerType.setSelection(0);
             checkAllDay.setChecked(false);
-            checkGreenCategory.setChecked(false);
             setTimezoneSelection(TimeZone.getDefault().getID());
+            Category defaultCategory = app.getGetDefaultCategoryUseCase().execute();
+            if (defaultCategory != null) {
+                setCategorySelection(defaultCategory.id);
+            }
             updateTypeUi();
             updateDateButtons();
             focusTitleInput();
@@ -116,9 +123,9 @@ public class EventEditActivity extends BaseActivity {
     private void bindViews() {
         editTitle = findViewById(R.id.editTitle);
         editNotes = findViewById(R.id.editNotes);
+        spinnerCategory = findViewById(R.id.spinnerCategory);
         spinnerType = findViewById(R.id.spinnerType);
         checkAllDay = findViewById(R.id.checkAllDay);
-        checkGreenCategory = findViewById(R.id.checkGreenCategory);
         txtTimezoneLabel = findViewById(R.id.txtTimezoneLabel);
         spinnerTimezone = findViewById(R.id.spinnerTimezone);
         txtStartSection = findViewById(R.id.txtStartSection);
@@ -150,6 +157,19 @@ public class EventEditActivity extends BaseActivity {
         spinnerTimezone.setAdapter(timezoneAdapter);
     }
 
+    private void setupCategorySpinner() {
+        List<Category> categories = app.getGetCategoriesUseCase().execute();
+        categoryOptions = new java.util.ArrayList<CategoryOption>();
+        for (Category category : categories) {
+            categoryOptions.add(new CategoryOption(category.id, category.name, category.colorHex));
+        }
+        ArrayAdapter<CategoryOption> categoryAdapter = new ArrayAdapter<CategoryOption>(this,
+                android.R.layout.simple_spinner_item,
+                categoryOptions);
+        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerCategory.setAdapter(categoryAdapter);
+    }
+
     private void wireListeners() {
         spinnerType.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
@@ -176,6 +196,7 @@ public class EventEditActivity extends BaseActivity {
                 pickDate(startCal, new Runnable() {
                     @Override
                     public void run() {
+                        syncEndDateToStartDate();
                         updateDateButtons();
                     }
                 });
@@ -188,6 +209,7 @@ public class EventEditActivity extends BaseActivity {
                 pickTime(startCal, new Runnable() {
                     @Override
                     public void run() {
+                        syncEndToStartPlus30Minutes();
                         updateDateButtons();
                     }
                 });
@@ -249,13 +271,15 @@ public class EventEditActivity extends BaseActivity {
         editNotes.setText(loadedEvent.notes);
         spinnerType.setSelection(loadedEvent.type.ordinal());
         checkAllDay.setChecked(loadedEvent.allDay);
-        checkGreenCategory.setChecked(loadedEvent.markerCategory == EventMarkerCategory.GREEN);
+        if (loadedEvent.categoryId != null) {
+            setCategorySelection(loadedEvent.categoryId);
+        }
 
         startCal.setTimeInMillis(loadedEvent.startUtcMillis);
         if (loadedEvent.endUtcMillis != null) {
             endCal.setTimeInMillis(loadedEvent.endUtcMillis);
         } else {
-            endCal.setTimeInMillis(loadedEvent.startUtcMillis + (60L * 60L * 1000L));
+            endCal.setTimeInMillis(loadedEvent.startUtcMillis + (30L * 60L * 1000L));
         }
 
         if (loadedEvent.timezoneId != null) {
@@ -296,7 +320,6 @@ public class EventEditActivity extends BaseActivity {
         recurrenceEditor.setBirthdayMode(birthday);
 
         checkAllDay.setVisibility(birthday ? View.GONE : View.VISIBLE);
-        checkGreenCategory.setVisibility(birthday ? View.GONE : View.VISIBLE);
 
         txtTimezoneLabel.setVisibility(birthday ? View.GONE : View.VISIBLE);
         spinnerTimezone.setVisibility(birthday ? View.GONE : View.VISIBLE);
@@ -366,10 +389,10 @@ public class EventEditActivity extends BaseActivity {
     }
 
     private void updateDateButtons() {
-        btnStartDate.setText(getString(R.string.start_date) + ": " + dateFormat.format(new Date(startCal.getTimeInMillis())));
-        btnStartTime.setText(getString(R.string.start_time) + ": " + timeFormat.format(new Date(startCal.getTimeInMillis())));
-        btnEndDate.setText(getString(R.string.end_date) + ": " + dateFormat.format(new Date(endCal.getTimeInMillis())));
-        btnEndTime.setText(getString(R.string.end_time) + ": " + timeFormat.format(new Date(endCal.getTimeInMillis())));
+        btnStartDate.setText(dateFormat.format(new Date(startCal.getTimeInMillis())));
+        btnStartTime.setText(timeFormat.format(new Date(startCal.getTimeInMillis())));
+        btnEndDate.setText(dateFormat.format(new Date(endCal.getTimeInMillis())));
+        btnEndTime.setText(timeFormat.format(new Date(endCal.getTimeInMillis())));
     }
 
     private void save() {
@@ -388,6 +411,7 @@ public class EventEditActivity extends BaseActivity {
         event.notes = editNotes.getText().toString();
         event.type = selectedType;
         event.allDay = allDay;
+        event.categoryId = getSelectedCategoryId();
         event.timezoneId = birthday
                 ? TimeZone.getDefault().getID()
                 : (String) spinnerTimezone.getSelectedItem();
@@ -412,9 +436,7 @@ public class EventEditActivity extends BaseActivity {
             event.recurrenceUntilUtcMillis = null;
             event.recurrenceCount = null;
         } else {
-            event.markerCategory = checkGreenCategory.isChecked()
-                    ? EventMarkerCategory.GREEN
-                    : EventMarkerCategory.DEFAULT;
+            event.markerCategory = EventMarkerCategory.DEFAULT;
 
             if (allDay) {
                 startCal.set(Calendar.HOUR_OF_DAY, 0);
@@ -427,7 +449,7 @@ public class EventEditActivity extends BaseActivity {
                 event.startUtcMillis = startCal.getTimeInMillis();
                 event.endUtcMillis = endCal.getTimeInMillis();
                 if (event.endUtcMillis < event.startUtcMillis) {
-                    event.endUtcMillis = event.startUtcMillis + (60L * 60L * 1000L);
+                    event.endUtcMillis = event.startUtcMillis + (30L * 60L * 1000L);
                 }
             }
 
@@ -467,6 +489,42 @@ public class EventEditActivity extends BaseActivity {
         startCal.set(Calendar.MILLISECOND, 0);
     }
 
+    private void syncEndDateToStartDate() {
+        endCal.set(Calendar.YEAR, startCal.get(Calendar.YEAR));
+        endCal.set(Calendar.MONTH, startCal.get(Calendar.MONTH));
+        endCal.set(Calendar.DAY_OF_MONTH, startCal.get(Calendar.DAY_OF_MONTH));
+    }
+
+    private void syncEndToStartPlus30Minutes() {
+        endCal.setTimeInMillis(startCal.getTimeInMillis());
+        endCal.add(Calendar.MINUTE, 30);
+    }
+
+    private Long getSelectedCategoryId() {
+        CategoryOption option = (CategoryOption) spinnerCategory.getSelectedItem();
+        if (option == null) {
+            return null;
+        }
+        return option.id;
+    }
+
+    private void setCategorySelection(long categoryId) {
+        ArrayAdapter<?> adapter = (ArrayAdapter<?>) spinnerCategory.getAdapter();
+        if (adapter == null) {
+            return;
+        }
+        for (int i = 0; i < adapter.getCount(); i++) {
+            Object item = adapter.getItem(i);
+            if (!(item instanceof CategoryOption)) {
+                continue;
+            }
+            if (((CategoryOption) item).id == categoryId) {
+                spinnerCategory.setSelection(i);
+                return;
+            }
+        }
+    }
+
     private void delete() {
         if (loadedEvent == null || loadedEvent.id <= 0) {
             finish();
@@ -480,5 +538,22 @@ public class EventEditActivity extends BaseActivity {
     private void focusTitleInput() {
         editTitle.requestFocus();
         editTitle.setSelection(editTitle.getText().length());
+    }
+
+    private static class CategoryOption {
+        final long id;
+        final String name;
+        final String colorHex;
+
+        CategoryOption(long id, String name, String colorHex) {
+            this.id = id;
+            this.name = name;
+            this.colorHex = colorHex;
+        }
+
+        @Override
+        public String toString() {
+            return name + " (" + colorHex + ")";
+        }
     }
 }

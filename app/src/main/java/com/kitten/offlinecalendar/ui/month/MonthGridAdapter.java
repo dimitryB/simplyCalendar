@@ -17,6 +17,7 @@
 package com.kitten.offlinecalendar.ui.month;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -35,7 +36,8 @@ public class MonthGridAdapter extends BaseAdapter {
         public int dayNumber;
         public boolean inCurrentMonth;
         public boolean selected;
-        public List<Integer> markerDrawableResIds = new ArrayList<Integer>();
+        public boolean today;
+        public List<Integer> markerColors = new ArrayList<Integer>();
     }
 
     private final List<Cell> cells = new ArrayList<Cell>();
@@ -85,18 +87,31 @@ public class MonthGridAdapter extends BaseAdapter {
 
         dayNumber.setText(String.valueOf(cell.dayNumber));
         dayNumber.setAlpha(cell.inCurrentMonth ? 1f : 0.4f);
-        view.setBackgroundResource(cell.selected ? R.drawable.bg_selected : R.drawable.bg_surface);
+        if (cell.selected) {
+            view.setBackgroundResource(R.drawable.bg_selected);
+        } else if (cell.today) {
+            view.setBackgroundResource(R.drawable.bg_today);
+        } else {
+            view.setBackgroundResource(R.drawable.bg_surface);
+        }
 
         View[] dots = new View[]{dot1, dot2, dot3, dot4};
         for (int i = 0; i < dots.length; i++) {
             dots[i].setVisibility(View.GONE);
         }
 
-        int size = Math.min(dots.length, cell.markerDrawableResIds.size());
+        int size = Math.min(dots.length, cell.markerColors.size());
         for (int i = 0; i < size; i++) {
             dots[i].setVisibility(View.VISIBLE);
-            dots[i].setBackgroundResource(cell.markerDrawableResIds.get(i));
+            dots[i].setBackground(makeDotDrawable(cell.markerColors.get(i)));
         }
         return view;
+    }
+
+    private GradientDrawable makeDotDrawable(int color) {
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(color);
+        return dot;
     }
 }

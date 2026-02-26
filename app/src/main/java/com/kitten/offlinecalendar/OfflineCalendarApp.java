@@ -21,15 +21,25 @@ import android.app.Application;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.kitten.offlinecalendar.data.db.CalendarDbHelper;
+import com.kitten.offlinecalendar.data.db.CategoryDao;
 import com.kitten.offlinecalendar.data.db.EventDao;
 import com.kitten.offlinecalendar.data.mapper.EventMapper;
+import com.kitten.offlinecalendar.data.repository.CategoryRepository;
+import com.kitten.offlinecalendar.data.repository.CategoryRepositoryImpl;
 import com.kitten.offlinecalendar.data.repository.EventRepository;
 import com.kitten.offlinecalendar.data.repository.EventRepositoryImpl;
+import com.kitten.offlinecalendar.domain.usecase.AddCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.AddEventUseCase;
+import com.kitten.offlinecalendar.domain.usecase.CleanupPastEventsUseCase;
+import com.kitten.offlinecalendar.domain.usecase.DeleteCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.DeleteEventUseCase;
 import com.kitten.offlinecalendar.domain.usecase.ExportFutureEventsCsvUseCase;
+import com.kitten.offlinecalendar.domain.usecase.GetCategoriesUseCase;
+import com.kitten.offlinecalendar.domain.usecase.GetDefaultCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.GetEventsForRangeUseCase;
+import com.kitten.offlinecalendar.domain.usecase.RenameCategoryUseCase;
 import com.kitten.offlinecalendar.domain.usecase.UpdateEventUseCase;
+import com.kitten.offlinecalendar.domain.usecase.UpdateCategoryColorUseCase;
 import com.kitten.offlinecalendar.util.csv.CsvWriter;
 import com.kitten.offlinecalendar.util.guards.ManifestGuards;
 import com.kitten.offlinecalendar.util.recurrence.RecurrenceEngine;
@@ -37,11 +47,19 @@ import com.kitten.offlinecalendar.util.recurrence.RecurrenceSerializer;
 
 public class OfflineCalendarApp extends Application {
     private EventRepository eventRepository;
+    private CategoryRepository categoryRepository;
     private GetEventsForRangeUseCase getEventsForRangeUseCase;
     private AddEventUseCase addEventUseCase;
     private UpdateEventUseCase updateEventUseCase;
     private DeleteEventUseCase deleteEventUseCase;
     private ExportFutureEventsCsvUseCase exportFutureEventsCsvUseCase;
+    private GetCategoriesUseCase getCategoriesUseCase;
+    private GetDefaultCategoryUseCase getDefaultCategoryUseCase;
+    private AddCategoryUseCase addCategoryUseCase;
+    private RenameCategoryUseCase renameCategoryUseCase;
+    private DeleteCategoryUseCase deleteCategoryUseCase;
+    private UpdateCategoryColorUseCase updateCategoryColorUseCase;
+    private CleanupPastEventsUseCase cleanupPastEventsUseCase;
 
     @Override
     public void onCreate() {
@@ -51,20 +69,34 @@ public class OfflineCalendarApp extends Application {
         RecurrenceSerializer recurrenceSerializer = new RecurrenceSerializer();
         EventMapper eventMapper = new EventMapper(recurrenceSerializer);
         CalendarDbHelper dbHelper = new CalendarDbHelper(this);
+        CategoryDao categoryDao = new CategoryDao(dbHelper);
         EventDao eventDao = new EventDao(dbHelper, eventMapper);
 
-        eventRepository = new EventRepositoryImpl(eventDao, new RecurrenceEngine(), recurrenceSerializer);
+        categoryRepository = new CategoryRepositoryImpl(categoryDao);
+        RecurrenceEngine recurrenceEngine = new RecurrenceEngine();
+        eventRepository = new EventRepositoryImpl(eventDao, recurrenceEngine, recurrenceSerializer);
         getEventsForRangeUseCase = new GetEventsForRangeUseCase(eventRepository);
         addEventUseCase = new AddEventUseCase(eventRepository);
         updateEventUseCase = new UpdateEventUseCase(eventRepository);
         deleteEventUseCase = new DeleteEventUseCase(eventRepository);
         exportFutureEventsCsvUseCase = new ExportFutureEventsCsvUseCase(eventRepository, new CsvWriter());
+        getCategoriesUseCase = new GetCategoriesUseCase(categoryRepository);
+        getDefaultCategoryUseCase = new GetDefaultCategoryUseCase(categoryRepository);
+        addCategoryUseCase = new AddCategoryUseCase(categoryRepository);
+        renameCategoryUseCase = new RenameCategoryUseCase(categoryRepository);
+        deleteCategoryUseCase = new DeleteCategoryUseCase(categoryRepository);
+        updateCategoryColorUseCase = new UpdateCategoryColorUseCase(categoryRepository);
+        cleanupPastEventsUseCase = new CleanupPastEventsUseCase(eventRepository, recurrenceEngine);
 
         ManifestGuards.assertNoNetworkPermissions(this);
     }
 
     public EventRepository getEventRepository() {
         return eventRepository;
+    }
+
+    public CategoryRepository getCategoryRepository() {
+        return categoryRepository;
     }
 
     public GetEventsForRangeUseCase getGetEventsForRangeUseCase() {
@@ -85,5 +117,33 @@ public class OfflineCalendarApp extends Application {
 
     public ExportFutureEventsCsvUseCase getExportFutureEventsCsvUseCase() {
         return exportFutureEventsCsvUseCase;
+    }
+
+    public GetCategoriesUseCase getGetCategoriesUseCase() {
+        return getCategoriesUseCase;
+    }
+
+    public GetDefaultCategoryUseCase getGetDefaultCategoryUseCase() {
+        return getDefaultCategoryUseCase;
+    }
+
+    public AddCategoryUseCase getAddCategoryUseCase() {
+        return addCategoryUseCase;
+    }
+
+    public RenameCategoryUseCase getRenameCategoryUseCase() {
+        return renameCategoryUseCase;
+    }
+
+    public DeleteCategoryUseCase getDeleteCategoryUseCase() {
+        return deleteCategoryUseCase;
+    }
+
+    public UpdateCategoryColorUseCase getUpdateCategoryColorUseCase() {
+        return updateCategoryColorUseCase;
+    }
+
+    public CleanupPastEventsUseCase getCleanupPastEventsUseCase() {
+        return cleanupPastEventsUseCase;
     }
 }

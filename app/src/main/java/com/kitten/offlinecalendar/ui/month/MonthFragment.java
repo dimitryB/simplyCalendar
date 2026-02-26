@@ -17,6 +17,7 @@
 package com.kitten.offlinecalendar.ui.month;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -28,12 +29,13 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.kitten.offlinecalendar.OfflineCalendarApp;
 import com.kitten.offlinecalendar.R;
-import com.kitten.offlinecalendar.domain.model.EventMarkerCategory;
 import com.kitten.offlinecalendar.domain.model.EventInstance;
 import com.kitten.offlinecalendar.domain.model.EventType;
 import com.kitten.offlinecalendar.domain.usecase.GetEventsForRangeUseCase;
@@ -43,6 +45,7 @@ import com.kitten.offlinecalendar.util.font.TypefaceUtil;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,6 +60,8 @@ public class MonthFragment extends Fragment {
     private static final String ARG_ANCHOR = "arg_anchor";
     private static final int PAGE_COUNT = 2400;
     private static final int CENTER_PAGE = PAGE_COUNT / 2;
+    private static final int BIRTHDAY_RED = Color.parseColor("#EF5350");
+    private static final int DEFAULT_CATEGORY_BLUE = Color.parseColor("#42A5F5");
 
     private long baseMonthStartUtcMillis;
     private GetEventsForRangeUseCase getEventsForRangeUseCase;
@@ -137,16 +142,41 @@ public class MonthFragment extends Fragment {
             monthLabel.setText(TimeUtil.formatMonthLabel(monthStart, null));
 
             GridView monthGrid = pageView.findViewById(R.id.monthGrid);
+            final TextView selectedDayEventsLabel = pageView.findViewById(R.id.txtSelectedDayEventsLabel);
+            RecyclerView selectedDayEventsRecycler = pageView.findViewById(R.id.selectedDayEventsRecycler);
+            selectedDayEventsRecycler.setLayoutManager(new LinearLayoutManager(requireContext()));
+
             final MonthGridAdapter adapter = new MonthGridAdapter(requireContext());
-            adapter.setCells(buildMonthCells(monthStart));
+            final MonthDayEventsAdapter eventsAdapter = new MonthDayEventsAdapter(
+                    new MonthDayEventsAdapter.Listener() {
+                        @Override
+                        public void onEventClicked(EventInstance instance) {
+                            if (listener != null) {
+                                long dayStartUtc = TimeUtil.startOfDayUtc(
+                                        instance.occurrenceStartUtcMillis, instance.timezoneId
+                                );
+                                listener.onOpenDayRequested(dayStartUtc);
+                            }
+                        }
+                    }
+            );
+            selectedDayEventsRecycler.setAdapter(eventsAdapter);
+
+            final List<MonthGridAdapter.Cell> cells = buildMonthCells(monthStart);
+            adapter.setCells(cells);
             monthGrid.setAdapter(adapter);
+
+            final long[] selectedDayStart = new long[]{resolveInitialSelectedDay(cells)};
+            applySelectedDay(cells, adapter, selectedDayStart[0]);
+            bindSelectedDayEvents(selectedDayStart[0], selectedDayEventsLabel, eventsAdapter);
+
             monthGrid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
                 @Override
                 public void onItemClick(AdapterView<?> parent, View view, int pagePosition, long id) {
                     MonthGridAdapter.Cell cell = adapter.getItem(pagePosition);
-                    if (listener != null) {
-                        listener.onOpenDayRequested(cell.dayStartUtcMillis);
-                    }
+                    selectedDayStart[0] = cell.dayStartUtcMillis;
+                    applySelectedDay(cells, adapter, selectedDayStart[0]);
+                    bindSelectedDayEvents(selectedDayStart[0], selectedDayEventsLabel, eventsAdapter);
                 }
             });
 
@@ -160,7 +190,41 @@ public class MonthFragment extends Fragment {
         }
     }
 
+    private long resolveInitialSelectedDay(List<MonthGridAdapter.Cell> cells) {
+        long fallback = cells.isEmpty() ? TimeUtil.startOfDayUtc(TimeUtil.nowUtcMillis(), null)
+                : cells.get(0).dayStartUtcMillis;
+        for (MonthGridAdapter.Cell cell : cells) {
+            if (cell.today && cell.inCurrentMonth) {
+                return cell.dayStartUtcMillis;
+            }
+        }
+        for (MonthGridAdapter.Cell cell : cells) {
+            if (cell.inCurrentMonth) {
+                return cell.dayStartUtcMillis;
+            }
+        }
+        return fallback;
+    }
+
+    private void applySelectedDay(List<MonthGridAdapter.Cell> cells,
+                                  MonthGridAdapter adapter,
+                                  long selectedDayStartUtcMillis) {
+        for (MonthGridAdapter.Cell cell : cells) {
+            cell.selected = cell.dayStartUtcMillis == selectedDayStartUtcMillis;
+        }
+        adapter.notifyDataSetChanged();
+    }
+
+    private void bindSelectedDayEvents(long dayStartUtcMillis,
+                                       TextView label,
+                                       MonthDayEventsAdapter eventsAdapter) {
+        label.setText(TimeUtil.formatDayLabel(dayStartUtcMillis, null));
+        List<EventInstance> events = getEventsForRangeUseCase.execute(RangeUtil.dayRange(dayStartUtcMillis, null));
+        eventsAdapter.setItems(events);
+    }
+
     private List<MonthGridAdapter.Cell> buildMonthCells(long monthStartUtc) {
+        long todayStartUtcMillis = TimeUtil.startOfDayUtc(TimeUtil.nowUtcMillis(), null);
         Calendar monthCal = Calendar.getInstance(TimeZone.getDefault(), Locale.US);
         monthCal.setTimeInMillis(monthStartUtc);
         monthCal.set(Calendar.DAY_OF_MONTH, 1);
@@ -182,15 +246,25 @@ public class MonthFragment extends Fragment {
         long gridEnd = RangeUtil.dayRange(endCal.getTimeInMillis(), null).endUtcMillis;
 
         List<EventInstance> inGrid = getEventsForRangeUseCase.execute(gridStart, gridEnd);
-        Map<Long, boolean[]> dayMarkers = new HashMap<Long, boolean[]>();
+        Map<Long, LinkedHashSet<Integer>> dayMarkers = new HashMap<Long, LinkedHashSet<Integer>>();
         for (EventInstance instance : inGrid) {
             long dayKey = TimeUtil.startOfDayUtc(instance.occurrenceStartUtcMillis, instance.timezoneId);
-            boolean[] markerFlags = dayMarkers.get(dayKey);
-            if (markerFlags == null) {
-                markerFlags = new boolean[4];
-                dayMarkers.put(dayKey, markerFlags);
+            LinkedHashSet<Integer> markerColors = dayMarkers.get(dayKey);
+            if (markerColors == null) {
+                markerColors = new LinkedHashSet<Integer>();
+                dayMarkers.put(dayKey, markerColors);
             }
-            markerFlags[markerIndex(instance)] = true;
+
+            int markerColor = resolveMarkerColor(instance);
+            if (instance.type == EventType.BIRTHDAY) {
+                markerColors.remove(BIRTHDAY_RED);
+                LinkedHashSet<Integer> reordered = new LinkedHashSet<Integer>();
+                reordered.add(BIRTHDAY_RED);
+                reordered.addAll(markerColors);
+                dayMarkers.put(dayKey, reordered);
+            } else {
+                markerColors.add(markerColor);
+            }
         }
 
         List<MonthGridAdapter.Cell> cells = new ArrayList<MonthGridAdapter.Cell>();
@@ -200,19 +274,14 @@ public class MonthFragment extends Fragment {
             cell.dayStartUtcMillis = cursor.getTimeInMillis();
             cell.dayNumber = cursor.get(Calendar.DAY_OF_MONTH);
             cell.inCurrentMonth = cursor.get(Calendar.MONTH) == currentMonth;
-            boolean[] markerFlags = dayMarkers.get(cell.dayStartUtcMillis);
-            if (markerFlags != null) {
-                if (markerFlags[0]) {
-                    cell.markerDrawableResIds.add(R.drawable.dot_red);
-                }
-                if (markerFlags[1]) {
-                    cell.markerDrawableResIds.add(R.drawable.dot_green);
-                }
-                if (markerFlags[2]) {
-                    cell.markerDrawableResIds.add(R.drawable.dot_black);
-                }
-                if (markerFlags[3]) {
-                    cell.markerDrawableResIds.add(R.drawable.dot_blue);
+            cell.today = cell.dayStartUtcMillis == todayStartUtcMillis;
+            LinkedHashSet<Integer> markerColors = dayMarkers.get(cell.dayStartUtcMillis);
+            if (markerColors != null) {
+                for (Integer markerColor : markerColors) {
+                    if (cell.markerColors.size() >= 4) {
+                        break;
+                    }
+                    cell.markerColors.add(markerColor);
                 }
             }
             cell.selected = false;
@@ -222,17 +291,18 @@ public class MonthFragment extends Fragment {
         return cells;
     }
 
-    private int markerIndex(EventInstance instance) {
+    private int resolveMarkerColor(EventInstance instance) {
         if (instance.type == EventType.BIRTHDAY) {
-            return 0;
+            return BIRTHDAY_RED;
         }
-        if (instance.markerCategory == EventMarkerCategory.GREEN) {
-            return 1;
+        if (instance.categoryColorHex == null) {
+            return DEFAULT_CATEGORY_BLUE;
         }
-        if (instance.type == EventType.RECURRING) {
-            return 2;
+        try {
+            return Color.parseColor(instance.categoryColorHex);
+        } catch (IllegalArgumentException ignored) {
+            return DEFAULT_CATEGORY_BLUE;
         }
-        return 3;
     }
 
     private long monthForPage(int position) {
